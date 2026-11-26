@@ -1,0 +1,56 @@
+/* Medallas: se calculan a partir del progreso, no se guardan.
+ *
+ * Una comunidad tiene medalla solo si ella y todas sus provincias se han
+ * preguntado al menos MEDAL_MIN_SEEN veces. Entonces, según el % de aciertos
+ * acumulado: bronce >= 60 %, plata >= 80 %, oro >= 95 %.
+ * Los umbrales son constantes: se pueden ajustar sin tocar los datos guardados.
+ */
+
+var MEDAL_MIN_SEEN = 3;
+var MEDAL_THRESHOLDS = [
+  { medal: "oro", min: 0.95 },
+  { medal: "plata", min: 0.80 },
+  { medal: "bronce", min: 0.60 }
+];
+
+/* Elementos que cuentan para la medalla de una comunidad: ella y sus provincias. */
+function medalMembers(ccaaId) {
+  var members = [getElement(ccaaId)];
+  ELEMENTS.forEach(function (el) {
+    if (el.parentId === ccaaId) members.push(el);
+  });
+  return members;
+}
+
+/* progress opcional (para pruebas); por defecto, el guardado.
+ * Devuelve { medal: "oro"|"plata"|"bronce"|null, pct: 0..1|null, seenTotal,
+ *            pending, total } */
+function computeMedal(ccaaId, progress) {
+  var p = progress || loadProgress();
+  var members = medalMembers(ccaaId);
+  var seenTotal = 0, correctTotal = 0, pending = 0;
+  members.forEach(function (el) {
+    var s = p.elements[el.id] || { seen: 0, correct: 0 };
+    seenTotal += s.seen;
+    correctTotal += s.correct;
+    if (s.seen < MEDAL_MIN_SEEN) pending += 1;
+  });
+  var pct = seenTotal > 0 ? correctTotal / seenTotal : null;
+  var medal = null;
+  if (pending === 0 && pct !== null) {
+    for (var i = 0; i < MEDAL_THRESHOLDS.length; i++) {
+      if (pct >= MEDAL_THRESHOLDS[i].min) { medal = MEDAL_THRESHOLDS[i].medal; break; }
+    }
+  }
+  return { medal: medal, pct: pct, seenTotal: seenTotal, pending: pending, total: members.length };
+}
+
+/* Comunidades (elementos de nivel "ccaa") con su medalla. */
+function allMedals(progress) {
+  return ELEMENTS.filter(function (el) { return el.levels.indexOf("ccaa") !== -1; })
+    .map(function (el) {
+      var m = computeMedal(el.id, progress);
+      m.element = el;
+      return m;
+    });
+}
