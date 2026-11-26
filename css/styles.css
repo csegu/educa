@@ -198,6 +198,13 @@ h1, h2, h3, p { margin: 0; }
 }
 .tool:active { background: #e3ecff; }
 
+.land { fill: #dcdcd6; stroke: #fff; stroke-width: 1.5; pointer-events: none; }
+
+/* Ceuta y Melilla: forma real + círculo mayor para poder pulsarlas */
+.marker circle { fill-opacity: 0.5; stroke: var(--ink); stroke-width: 1.5; }
+.marker path { stroke-width: 0.6; }
+.marker[class*="hl-"] circle { fill-opacity: 0.9; }
+
 .frame { fill: #fff; stroke: #b9c7da; stroke-width: 2; stroke-dasharray: 8 6; }
 
 .zone {

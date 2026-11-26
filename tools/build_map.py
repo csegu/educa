@@ -42,9 +42,11 @@ PALETTE = ["#f4a261", "#8ecae6", "#a7d98a", "#f2b5d4", "#ffe08a", "#c3b1e1"]
 
 SCALE = 110.0            # px por grado de latitud (península)
 LAT0 = math.radians(39.5)
-LON_MIN, LAT_MAX = -9.6, 44.0
-STRIP_Y = 905            # y de la franja de recuadros
-BOX_H = 200
+LON_MIN, LAT_MAX = -11.5, 44.0
+LON_MAX, LAT_MIN = 4.6, 34.3   # ventana del mapa (incluye norte de Marruecos)
+STRIP_Y = 850            # y del recuadro de Canarias
+BOX_H = 205
+MARKER_R = 16            # radio del marcador clicable de Ceuta y Melilla
 MIN_RING_AREA = 3.0      # px²: descarta islotes minúsculos
 TOL = 0.5                # tolerancia Douglas-Peucker en px
 
@@ -170,10 +172,22 @@ def main():
         color[slug] = next(i for i in range(len(PALETTE)) if i not in used)
 
     # recuadros: Canarias, Ceuta, Melilla
-    boxes = {"canarias": (10, 500), "ceuta": (530, 210), "melilla": (750, 210)}
+    boxes = {"canarias": (10, 430)}
     projs = {}
     for slug, (x0, w) in boxes.items():
         projs[slug] = fit_projection(by_ccaa[slug], x0, STRIP_Y, w, BOX_H)
+
+    # países vecinos (fondo gris, no clicables)
+    neigh = json.loads((ROOT / "tools" / "source" / "neighbors.geojson").read_text(encoding="utf-8"))
+    land = []
+    for f in neigh["features"]:
+        rings = []
+        for r in rings_of(f["geometry"]):
+            pts = dp_ring([project_main(lon, lat) for lon, lat in r], 0.8)
+            if len(pts) >= 3:
+                rings.append(pts)
+        land.append(f'<path d="{to_path(rings)}"/>')
+    land_svg = '<g class="land">' + "".join(land) + "</g>"
 
     out = []
     for slug in sorted(by_ccaa):
@@ -182,8 +196,17 @@ def main():
         style = f'style="--c:{PALETTE[color[slug]]}"'
         if slug in ("ceuta", "melilla") or len(fs) == 1:
             # un solo elemento (uniprovincial o ciudad autónoma)
-            rings = build_rings(fs[0], proj, rel=0.05 if slug in ("ceuta", "melilla") else 0.0)
-            out.append(f'<path id="ccaa-{slug}" class="zone" {style} d="{to_path(rings)}"/>')
+            if slug in ("ceuta", "melilla"):
+                # ciudad autónoma: forma real + círculo mayor para poder pulsarla
+                rings = build_rings(fs[0], proj, rel=0.05, min_area=0.0)
+                xs = [x for r in rings for x, _ in r]; ys = [y for r in rings for _, y in r]
+                cx, cy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                out.append(f'<g id="ccaa-{slug}" class="zone marker" {style}>'
+                           f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{MARKER_R}"/>'
+                           f'<path d="{to_path(rings)}"/></g>')
+            else:
+                rings = build_rings(fs[0], proj)
+                out.append(f'<path id="ccaa-{slug}" class="zone" {style} d="{to_path(rings)}"/>')
         else:
             out.append(f'<g id="ccaa-{slug}" class="ccaa" {style}>')
             for f in sorted(fs, key=lambda f: PROV[f["properties"]["cod_prov"]]):
@@ -195,11 +218,11 @@ def main():
     frames = "".join(
         f'<rect class="frame" x="{x0}" y="{STRIP_Y}" width="{w}" height="{BOX_H}" rx="10"/>'
         for x0, w in boxes.values())
-    width = 1200
-    height = STRIP_Y + BOX_H + 10
+    width = round((LON_MAX - LON_MIN) * math.cos(LAT0) * SCALE)
+    height = round((LAT_MAX - LAT_MIN) * SCALE)
     svg = (f'<svg id="map" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" '
            f'role="img" aria-label="Mapa político de España">\n'
-           f'{frames}\n' + "\n".join(out) + "\n</svg>")
+           f'{land_svg}\n{frames}\n' + "\n".join(out) + "\n</svg>")
     (ROOT / "assets" / "map.svg").write_text(svg, encoding="utf-8")
 
     idx = ROOT / "index.html"
