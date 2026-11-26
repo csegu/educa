@@ -1,6 +1,6 @@
 # SPEC 01 — Motor de juego y mapa político de España
 
-> **Estado:** Implementada (2 criterios pendientes de comprobar a mano)
+> **Estado:** Implementada
 > **Depende de:** —
 > **Fecha:** 2026-11-26
 > **Objetivo:** Una app web (HTML + CSS + JS) en la que una niña de 4.º de primaria repasa, jugando, las comunidades autónomas y provincias de España sobre un mapa SVG, con puntos, medallas y progreso guardado.
@@ -162,7 +162,7 @@ Se cargan con `<script>` clásicos, sin módulos ES: los módulos y `fetch` no f
 
 **Arranque y mapa**
 
-- [ ] Al abrir `index.html` con doble clic (`file://`) la app carga sin errores en la consola del navegador.
+- [x] Al abrir `index.html` con doble clic (`file://`) la app carga sin errores en la consola del navegador.
 - [x] El mapa muestra las 17 comunidades autónomas, Ceuta y Melilla, y las 50 provincias, con Canarias en un recuadro aparte y Ceuta y Melilla en su posición real, sobre el norte de Marruecos.
 - [x] `ELEMENTS` tiene 62 entradas, y el `svgId` de cada una existe en el DOM.
 - [x] Todas las comunidades con otra lengua oficial muestran ambos nombres (p. ej. "Comunidad Valenciana / Comunitat Valenciana").
@@ -203,7 +203,7 @@ Se cargan con `<script>` clásicos, sin módulos ES: los módulos y `fetch` no f
 
 **Adaptación**
 
-- [ ] Se puede jugar una partida completa con táctil en una pantalla de 768 px de ancho y con ratón en una de 1280 px, sin scroll horizontal.
+- [x] Se puede jugar una partida completa con táctil en una pantalla de 768 px de ancho y con ratón en una de 1280 px, sin scroll horizontal.
 - [x] Todos los textos visibles están en español de España.
 
 ---

@@ -43,7 +43,7 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 ## Flujo de trabajo con specs
 
 - Las specs están en `specs/NN-slug.md`, con estado, alcance, plan por pasos y criterios de aceptación. `specs/.spec-config.yml` controla la creación automática de ramas.
-- Se implementa en una rama `spec-NN-slug`. Los criterios de la spec 01 están marcados, salvo dos pendientes de comprobar a mano (apertura con `file://` y partida con táctil real).
+- Se implementa en una rama `spec-NN-slug`. Los criterios de aceptación de la spec 01 están todos marcados como cumplidos.
 - Si una decisión cambia el alcance (p. ej. la posición de Ceuta y Melilla), actualiza también la spec.
 - Los commits terminan con las líneas de atribución que indique el entorno.
 
