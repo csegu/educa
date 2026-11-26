@@ -1,6 +1,6 @@
 # SPEC 01 — Motor de juego y mapa político de España
 
-> **Estado:** Borrador
+> **Estado:** Implementada (2 criterios pendientes de comprobar a mano)
 > **Depende de:** —
 > **Fecha:** 2026-11-26
 > **Objetivo:** Una app web (HTML + CSS + JS) en la que una niña de 4.º de primaria repasa, jugando, las comunidades autónomas y provincias de España sobre un mapa SVG, con puntos, medallas y progreso guardado.
@@ -163,48 +163,48 @@ Se cargan con `<script>` clásicos, sin módulos ES: los módulos y `fetch` no f
 **Arranque y mapa**
 
 - [ ] Al abrir `index.html` con doble clic (`file://`) la app carga sin errores en la consola del navegador.
-- [ ] El mapa muestra las 17 comunidades autónomas, Ceuta y Melilla, y las 50 provincias, con Canarias en un recuadro aparte y Ceuta y Melilla en su posición real, sobre el norte de Marruecos.
-- [ ] `ELEMENTS` tiene 62 entradas, y el `svgId` de cada una existe en el DOM.
-- [ ] Todas las comunidades con otra lengua oficial muestran ambos nombres (p. ej. "Comunidad Valenciana / Comunitat Valenciana").
-- [ ] Existe `assets/MAP-LICENSE.md` con el origen y la licencia del SVG.
+- [x] El mapa muestra las 17 comunidades autónomas, Ceuta y Melilla, y las 50 provincias, con Canarias en un recuadro aparte y Ceuta y Melilla en su posición real, sobre el norte de Marruecos.
+- [x] `ELEMENTS` tiene 62 entradas, y el `svgId` de cada una existe en el DOM.
+- [x] Todas las comunidades con otra lengua oficial muestran ambos nombres (p. ej. "Comunidad Valenciana / Comunitat Valenciana").
+- [x] Existe `assets/MAP-LICENSE.md` con el origen y la licencia del SVG.
 
 **Menú y partidas**
 
-- [ ] El menú permite elegir tipo de juego (2), nivel (3) y modo (2), y las 12 combinaciones arrancan una partida.
-- [ ] Una partida rápida hace exactamente 10 preguntas, sin repetir elemento, más una ronda de repaso si hay fallos.
-- [ ] Una partida de "completar el mapa" pregunta cada elemento del nivel elegido exactamente una vez y muestra el contador "n/total".
-- [ ] En el nivel `ccaa` solo se preguntan comunidades; en `provincia`, solo provincias (y comunidades uniprovinciales); en `mixed`, ambos.
-- [ ] Ninguna partida tiene límite de tiempo.
+- [x] El menú permite elegir tipo de juego (2), nivel (3) y modo (2), y las 12 combinaciones arrancan una partida.
+- [x] Una partida rápida hace exactamente 10 preguntas, sin repetir elemento, más una ronda de repaso si hay fallos.
+- [x] Una partida de "completar el mapa" pregunta cada elemento del nivel elegido exactamente una vez y muestra el contador "n/total".
+- [x] En el nivel `ccaa` solo se preguntan comunidades; en `provincia`, solo provincias (y comunidades uniprovinciales); en `mixed`, ambos.
+- [x] Ninguna partida tiene límite de tiempo.
 
 **Juego "¿Dónde está X?"**
 
-- [ ] Pulsar la zona correcta la marca en verde y suma 10 puntos más el bonus de racha (máx. +10).
-- [ ] Pulsar una zona incorrecta la marca en rojo, resalta la correcta, resta 0 puntos y reinicia la racha.
+- [x] Pulsar la zona correcta la marca en verde y suma 10 puntos más el bonus de racha (máx. +10).
+- [x] Pulsar una zona incorrecta la marca en rojo, resalta la correcta, resta 0 puntos y reinicia la racha.
 
 **Juego "¿Cómo se llama esto?"**
 
-- [ ] Se resalta una zona y aparecen exactamente 4 opciones distintas, entre las que está la correcta una sola vez.
-- [ ] Las opciones son del mismo nivel que la pregunta.
-- [ ] Elegir la correcta o la incorrecta produce el mismo feedback y puntuación que en "¿Dónde está X?".
+- [x] Se resalta una zona y aparecen exactamente 4 opciones distintas, entre las que está la correcta una sola vez.
+- [x] Las opciones son del mismo nivel que la pregunta.
+- [x] Elegir la correcta o la incorrecta produce el mismo feedback y puntuación que en "¿Dónde está X?".
 
 **Fallos y repaso**
 
-- [ ] Un elemento fallado reaparece después en la misma partida.
-- [ ] La pantalla final muestra puntos totales, mejor racha y número de aciertos.
+- [x] Un elemento fallado reaparece después en la misma partida.
+- [x] La pantalla final muestra puntos totales, mejor racha y número de aciertos.
 
 **Persistencia y medallas**
 
-- [ ] Tras responder, `localStorage["educa:v1:progress"]` contiene `version: 1` y el `seen`/`correct` actualizado del elemento.
-- [ ] Al recargar la página, los puntos totales, la mejor racha y el progreso por elemento se conservan.
-- [ ] Si `localStorage` no está disponible, la app sigue funcionando y no lanza errores (el progreso no se conserva).
-- [ ] Una comunidad con algún elemento preguntado menos de 3 veces no muestra medalla.
-- [ ] Con todos sus elementos preguntados ≥ 3 veces, muestra bronce con ≥ 60 %, plata con ≥ 80 % y oro con ≥ 95 % de aciertos.
-- [ ] Ceuta y Melilla pueden obtener medalla con sus propios aciertos.
+- [x] Tras responder, `localStorage["educa:v1:progress"]` contiene `version: 1` y el `seen`/`correct` actualizado del elemento.
+- [x] Al recargar la página, los puntos totales, la mejor racha y el progreso por elemento se conservan.
+- [x] Si `localStorage` no está disponible, la app sigue funcionando y no lanza errores (el progreso no se conserva).
+- [x] Una comunidad con algún elemento preguntado menos de 3 veces no muestra medalla.
+- [x] Con todos sus elementos preguntados ≥ 3 veces, muestra bronce con ≥ 60 %, plata con ≥ 80 % y oro con ≥ 95 % de aciertos.
+- [x] Ceuta y Melilla pueden obtener medalla con sus propios aciertos.
 
 **Adaptación**
 
 - [ ] Se puede jugar una partida completa con táctil en una pantalla de 768 px de ancho y con ratón en una de 1280 px, sin scroll horizontal.
-- [ ] Todos los textos visibles están en español de España.
+- [x] Todos los textos visibles están en español de España.
 
 ---
 
