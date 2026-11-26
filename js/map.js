@@ -93,6 +93,35 @@ var MapView = (function () {
 
   function byId(id) { return document.getElementById(id); }
 
+  /* Copia de la zona dibujada por encima de todo (así no la tapan las vecinas):
+   * primero un trazo negro grueso, luego el relleno del estado encima. En una
+   * comunidad con varias provincias el relleno oculta las fronteras interiores
+   * y solo queda el contorno exterior. */
+  function cleanClone(node) {
+    var c = node.cloneNode(true);
+    [c].concat([].slice.call(c.querySelectorAll("*"))).forEach(function (n) {
+      n.removeAttribute("id");
+      n.removeAttribute("style");
+      n.removeAttribute("class");
+    });
+    if (node.classList.contains("marker")) c.setAttribute("class", "tl-marker");
+    return c;
+  }
+
+  function addOutlineLayer(el, state) {
+    var layer = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    layer.setAttribute("class", "hl-layer hl-layer-" + state);
+    var stroke = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    stroke.setAttribute("class", "tl-stroke");
+    stroke.appendChild(cleanClone(el));
+    var fill = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    fill.setAttribute("class", "tl-fill");
+    fill.appendChild(cleanClone(el));
+    layer.appendChild(stroke);
+    layer.appendChild(fill);
+    svg.appendChild(layer);
+  }
+
   return {
     init: init,
     onZoneClick: function (cb) { clickCb = cb; },
@@ -107,11 +136,14 @@ var MapView = (function () {
     },
     highlight: function (svgId, state) {
       var el = byId(svgId);
-      if (el) el.classList.add("hl-" + state);
+      if (!el) return;
+      el.classList.add("hl-" + state);
+      addOutlineLayer(el, state);
     },
     clearHighlights: function () {
       if (!svg) return;
-      svg.querySelectorAll("[class*='hl-']").forEach(function (el) {
+      svg.querySelectorAll(".hl-layer").forEach(function (l) { l.remove(); });
+      svg.querySelectorAll(".hl-ok, .hl-bad, .hl-target").forEach(function (el) {
         el.classList.remove("hl-ok", "hl-bad", "hl-target");
       });
     },

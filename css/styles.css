@@ -313,3 +313,14 @@ h1, h2, h3, p { margin: 0; }
   .tool { width: 52px; height: 52px; }
   .btn { min-height: 52px; }
 }
+
+/* ---------- Zona resaltada: contorno negro por encima de todo ---------- */
+
+.hl-layer { pointer-events: none; }
+.tl-stroke path, .tl-stroke circle { fill: #111; stroke: #111; stroke-width: 6; stroke-linejoin: round; }
+.tl-fill path, .tl-fill circle { stroke-width: 2; stroke-linejoin: round; fill-opacity: 1; }
+.hl-layer-target .tl-fill * { fill: var(--target); stroke: var(--target); }
+.hl-layer-ok .tl-fill * { fill: var(--ok); stroke: var(--ok); }
+.hl-layer-bad .tl-fill * { fill: var(--bad); stroke: var(--bad); }
+.tl-marker circle { stroke-width: 4; }
+.tl-fill .tl-marker circle, .tl-fill .tl-marker path { stroke-width: 0.5; }
