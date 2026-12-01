@@ -1,6 +1,6 @@
 # SPEC 01 — Motor de juego y mapa político de España
 
-> **Estado:** Borrador
+> **Estado:** Implementada
 > **Depende de:** —
 > **Fecha:** 2026-11-26
 > **Objetivo:** Una app web (HTML + CSS + JS) en la que una niña de 4.º de primaria repasa, jugando, las comunidades autónomas y provincias de España sobre un mapa SVG, con puntos, medallas y progreso guardado.
@@ -13,7 +13,7 @@
 
 - App web estática en HTML + CSS + JavaScript puro, sin framework, sin servidor y sin paso de compilación. Funciona abriendo `index.html` o publicada en cualquier hosting estático.
 - Diseño adaptable para tablet y ordenador, con ratón y táctil. Puede requerir internet; no se exige modo offline.
-- Mapa SVG de España con comunidades autónomas y provincias, con Canarias, Baleares, Ceuta y Melilla incluidas (Canarias, Ceuta y Melilla en recuadros aparte). El SVG se busca con licencia libre (p. ej. Wikimedia Commons) y se adapta; la usuaria podrá corregirlo después.
+- Mapa SVG de España con comunidades autónomas y provincias, con Canarias, Baleares, Ceuta y Melilla incluidas (Canarias en un recuadro aparte; Ceuta y Melilla en su posición real, sobre el norte de Marruecos y con un marcador para poder pulsarlas). El SVG se busca con licencia libre (p. ej. Wikimedia Commons) y se adapta; la usuaria podrá corregirlo después.
 - Datos de nombres en un fichero aparte, con nombre oficial en cada lengua cuando haya más de una (p. ej. "Comunidad Valenciana / Comunitat Valenciana").
 - Dos tipos de juego:
   - **¿Dónde está X?** El juego da un nombre y ella pulsa la zona en el mapa.
@@ -143,7 +143,7 @@ assets/MAP-LICENSE.md # origen y licencia del SVG
 Se cargan con `<script>` clásicos, sin módulos ES: los módulos y `fetch` no funcionan al abrir `index.html` con doble clic (`file://`). Por la misma razón, el SVG va incrustado en `index.html`.
 
 1. **Esqueleto.** Crear `index.html`, `css/styles.css` y `js/main.js` con una pantalla de inicio vacía y los `<script>` enlazados. Prueba: abrir `index.html`, ver el título y la consola sin errores.
-2. **Mapa SVG.** Buscar un SVG de España con licencia libre que incluya provincias, adaptarlo (Canarias, Ceuta y Melilla en recuadros), ponerle ids con prefijos `ccaa-` y `prov-`, incrustarlo en `index.html` y anotar origen y licencia en `assets/MAP-LICENSE.md`. Prueba: ver el mapa completo y que cada zona se distingue.
+2. **Mapa SVG.** Buscar un SVG de España con licencia libre que incluya provincias, adaptarlo (Canarias en un recuadro; Ceuta y Melilla en su posición real con marcador, sobre el norte de Marruecos), ponerle ids con prefijos `ccaa-` y `prov-`, incrustarlo en `index.html` y anotar origen y licencia en `assets/MAP-LICENSE.md`. Prueba: ver el mapa completo y que cada zona se distingue.
 3. **Datos de comunidades.** Crear `data/spain.js` con las 19 entradas de nivel `ccaa` (17 comunidades + Ceuta y Melilla), con nombres bilingües donde corresponda. Prueba: una comprobación temporal en consola confirma que cada `svgId` existe en el DOM.
 4. **Datos de provincias.** Añadir las 43 provincias de comunidades pluriprovinciales y marcar las 7 uniprovinciales con `levels: ["ccaa", "provincia"]`. Prueba: la misma comprobación en consola; `ELEMENTS.length === 62`.
 5. **Interacción con el mapa.** Crear `js/map.js` con `highlight(id, estado)`, `clearHighlights()` y `onZoneClick(callback)`. Prueba: al pulsar una zona, la consola imprime su nombre; se resalta con ratón y con táctil.
@@ -162,49 +162,49 @@ Se cargan con `<script>` clásicos, sin módulos ES: los módulos y `fetch` no f
 
 **Arranque y mapa**
 
-- [ ] Al abrir `index.html` con doble clic (`file://`) la app carga sin errores en la consola del navegador.
-- [ ] El mapa muestra las 17 comunidades autónomas, Ceuta y Melilla, y las 50 provincias, con Canarias, Ceuta y Melilla en recuadros aparte.
-- [ ] `ELEMENTS` tiene 62 entradas, y el `svgId` de cada una existe en el DOM.
-- [ ] Todas las comunidades con otra lengua oficial muestran ambos nombres (p. ej. "Comunidad Valenciana / Comunitat Valenciana").
-- [ ] Existe `assets/MAP-LICENSE.md` con el origen y la licencia del SVG.
+- [x] Al abrir `index.html` con doble clic (`file://`) la app carga sin errores en la consola del navegador.
+- [x] El mapa muestra las 17 comunidades autónomas, Ceuta y Melilla, y las 50 provincias, con Canarias en un recuadro aparte y Ceuta y Melilla en su posición real, sobre el norte de Marruecos.
+- [x] `ELEMENTS` tiene 62 entradas, y el `svgId` de cada una existe en el DOM.
+- [x] Todas las comunidades con otra lengua oficial muestran ambos nombres (p. ej. "Comunidad Valenciana / Comunitat Valenciana").
+- [x] Existe `assets/MAP-LICENSE.md` con el origen y la licencia del SVG.
 
 **Menú y partidas**
 
-- [ ] El menú permite elegir tipo de juego (2), nivel (3) y modo (2), y las 12 combinaciones arrancan una partida.
-- [ ] Una partida rápida hace exactamente 10 preguntas, sin repetir elemento, más una ronda de repaso si hay fallos.
-- [ ] Una partida de "completar el mapa" pregunta cada elemento del nivel elegido exactamente una vez y muestra el contador "n/total".
-- [ ] En el nivel `ccaa` solo se preguntan comunidades; en `provincia`, solo provincias (y comunidades uniprovinciales); en `mixed`, ambos.
-- [ ] Ninguna partida tiene límite de tiempo.
+- [x] El menú permite elegir tipo de juego (2), nivel (3) y modo (2), y las 12 combinaciones arrancan una partida.
+- [x] Una partida rápida hace exactamente 10 preguntas, sin repetir elemento, más una ronda de repaso si hay fallos.
+- [x] Una partida de "completar el mapa" pregunta cada elemento del nivel elegido exactamente una vez y muestra el contador "n/total".
+- [x] En el nivel `ccaa` solo se preguntan comunidades; en `provincia`, solo provincias (y comunidades uniprovinciales); en `mixed`, ambos.
+- [x] Ninguna partida tiene límite de tiempo.
 
 **Juego "¿Dónde está X?"**
 
-- [ ] Pulsar la zona correcta la marca en verde y suma 10 puntos más el bonus de racha (máx. +10).
-- [ ] Pulsar una zona incorrecta la marca en rojo, resalta la correcta, resta 0 puntos y reinicia la racha.
+- [x] Pulsar la zona correcta la marca en verde y suma 10 puntos más el bonus de racha (máx. +10).
+- [x] Pulsar una zona incorrecta la marca en rojo, resalta la correcta, resta 0 puntos y reinicia la racha.
 
 **Juego "¿Cómo se llama esto?"**
 
-- [ ] Se resalta una zona y aparecen exactamente 4 opciones distintas, entre las que está la correcta una sola vez.
-- [ ] Las opciones son del mismo nivel que la pregunta.
-- [ ] Elegir la correcta o la incorrecta produce el mismo feedback y puntuación que en "¿Dónde está X?".
+- [x] Se resalta una zona y aparecen exactamente 4 opciones distintas, entre las que está la correcta una sola vez.
+- [x] Las opciones son del mismo nivel que la pregunta.
+- [x] Elegir la correcta o la incorrecta produce el mismo feedback y puntuación que en "¿Dónde está X?".
 
 **Fallos y repaso**
 
-- [ ] Un elemento fallado reaparece después en la misma partida.
-- [ ] La pantalla final muestra puntos totales, mejor racha y número de aciertos.
+- [x] Un elemento fallado reaparece después en la misma partida.
+- [x] La pantalla final muestra puntos totales, mejor racha y número de aciertos.
 
 **Persistencia y medallas**
 
-- [ ] Tras responder, `localStorage["educa:v1:progress"]` contiene `version: 1` y el `seen`/`correct` actualizado del elemento.
-- [ ] Al recargar la página, los puntos totales, la mejor racha y el progreso por elemento se conservan.
-- [ ] Si `localStorage` no está disponible, la app sigue funcionando y no lanza errores (el progreso no se conserva).
-- [ ] Una comunidad con algún elemento preguntado menos de 3 veces no muestra medalla.
-- [ ] Con todos sus elementos preguntados ≥ 3 veces, muestra bronce con ≥ 60 %, plata con ≥ 80 % y oro con ≥ 95 % de aciertos.
-- [ ] Ceuta y Melilla pueden obtener medalla con sus propios aciertos.
+- [x] Tras responder, `localStorage["educa:v1:progress"]` contiene `version: 1` y el `seen`/`correct` actualizado del elemento.
+- [x] Al recargar la página, los puntos totales, la mejor racha y el progreso por elemento se conservan.
+- [x] Si `localStorage` no está disponible, la app sigue funcionando y no lanza errores (el progreso no se conserva).
+- [x] Una comunidad con algún elemento preguntado menos de 3 veces no muestra medalla.
+- [x] Con todos sus elementos preguntados ≥ 3 veces, muestra bronce con ≥ 60 %, plata con ≥ 80 % y oro con ≥ 95 % de aciertos.
+- [x] Ceuta y Melilla pueden obtener medalla con sus propios aciertos.
 
 **Adaptación**
 
-- [ ] Se puede jugar una partida completa con táctil en una pantalla de 768 px de ancho y con ratón en una de 1280 px, sin scroll horizontal.
-- [ ] Todos los textos visibles están en español de España.
+- [x] Se puede jugar una partida completa con táctil en una pantalla de 768 px de ancho y con ratón en una de 1280 px, sin scroll horizontal.
+- [x] Todos los textos visibles están en español de España.
 
 ---
 
