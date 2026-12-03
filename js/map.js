@@ -1,5 +1,6 @@
 /* Interacción con el mapa SVG incrustado en index.html.
  *
+ *   MapView.setMap(mapId)              mapa activo: "map" (político) | "map-relieve"
  *   MapView.highlight(svgId, estado)   estado: "ok" | "bad" | "target"
  *   MapView.clearHighlights()
  *   MapView.onZoneClick(cb)            cb(cadena) con cadena = [idDelPath, idDeLaComunidad?]
@@ -9,26 +10,75 @@
  *
  * El clic devuelve la cadena [provincia, comunidad]: el juego decide si acierta
  * comprobando si contiene el svgId pedido.
+ *
+ * En el mapa del relieve la cadena lleva todos los elementos bajo el clic: primero
+ * los picos (<g class="point">) y luego las zonas, de menor a mayor área. El primero
+ * es el "pulsado"; si la pregunta es por cualquiera de ellos, se acierta.
  */
 var MapView = (function () {
-  var svg = null;
+  var MAP_IDS = ["map", "map-relieve"];
+  var maps = {};            // id -> { svg, FULL, view }
+  var cur = null;           // mapa activo
+  var svg = null;           // svg activo
   var clickCb = null;
   var enabled = false;
-  var FULL = null;          // viewBox completo {x, y, w, h}
-  var view = null;          // viewBox actual
+  var FULL = null;          // viewBox completo {x, y, w, h} del mapa activo
+  var view = null;          // viewBox actual del mapa activo
   var MAX_ZOOM = 6;
   var dragging = false, dragMoved = false, startPt = null, startView = null;
+  var areaCache = typeof WeakMap === "function" ? new WeakMap() : null;
 
-  function init() {
-    svg = document.getElementById("map");
-    if (!svg) return false;
-    var vb = svg.viewBox.baseVal;
-    FULL = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
-    view = { x: FULL.x, y: FULL.y, w: FULL.w, h: FULL.h };
+  /* Área (shoelace) de un <path> de un solo anillo, en unidades del mapa. */
+  function pathArea(node) {
+    if (areaCache && areaCache.has(node)) return areaCache.get(node);
+    var nums = (node.getAttribute("d") || "").match(/-?\d+(?:\.\d+)?/g) || [];
+    var a = 0, n = Math.floor(nums.length / 2);
+    for (var i = 0; i < n; i++) {
+      var j = (i + 1) % n;
+      a += nums[2 * i] * nums[2 * j + 1] - nums[2 * j] * nums[2 * i + 1];
+    }
+    a = Math.abs(a) / 2;
+    if (areaCache) areaCache.set(node, a);
+    return a;
+  }
 
-    svg.addEventListener("click", function (ev) {
+  /* Elementos bajo una pulsación en el mapa del relieve, del más específico al
+   * más general: primero los picos y luego las zonas, de menor a mayor área.
+   * El primero es "lo pulsado" (el que se marca como fallo si no era el pedido);
+   * pero cualquiera de ellos se da por acertado si es el que se preguntaba, porque
+   * la zona mayor también abarca ese punto. */
+  function reliefChain(ev) {
+    var stack = document.elementsFromPoint(ev.clientX, ev.clientY);
+    var points = [], zones = [];
+    for (var i = 0; i < stack.length; i++) {
+      var n = stack[i];
+      if (!svg.contains(n)) continue;
+      var pt = n.closest ? n.closest(".point") : null;
+      if (pt) {
+        if (points.indexOf(pt.id) === -1) points.push(pt.id);
+      } else if (n.classList && n.classList.contains("zone") && n.tagName.toLowerCase() === "path") {
+        zones.push({ id: n.id, area: pathArea(n) });
+      }
+    }
+    zones.sort(function (a, b) { return a.area - b.area; });
+    return points.concat(zones.map(function (z) { return z.id; }));
+  }
+
+  function bind(el) {
+    var state = { svg: el };
+    var vb = el.viewBox.baseVal;
+    state.FULL = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+    state.view = { x: vb.x, y: vb.y, w: vb.width, h: vb.height };
+    maps[el.id] = state;
+
+    el.addEventListener("click", function (ev) {
       if (dragMoved) { dragMoved = false; return; }
-      if (!enabled || !clickCb) return;
+      if (!enabled || !clickCb || el !== svg) return;
+      if (el.id === "map-relieve") {
+        var chain = reliefChain(ev);
+        if (chain.length) clickCb(chain);
+        return;
+      }
       var zone = ev.target.closest ? ev.target.closest(".zone") : null;
       if (!zone) return;
       var chain = [zone.id];
@@ -37,15 +87,16 @@ var MapView = (function () {
       clickCb(chain);
     });
 
-    svg.addEventListener("pointerdown", function (ev) {
+    el.addEventListener("pointerdown", function (ev) {
+      if (el !== svg) return;
       dragMoved = false;
       if (!isZoomed()) return;
       dragging = true;
       startPt = { x: ev.clientX, y: ev.clientY };
       startView = { x: view.x, y: view.y };
     });
-    svg.addEventListener("pointermove", function (ev) {
-      if (!dragging) return;
+    el.addEventListener("pointermove", function (ev) {
+      if (!dragging || el !== svg) return;
       var dx = ev.clientX - startPt.x, dy = ev.clientY - startPt.y;
       if (!dragMoved && Math.hypot(dx, dy) < 8) return;
       dragMoved = true;
@@ -56,15 +107,70 @@ var MapView = (function () {
       clamp(); apply();
     });
     function endDrag() { dragging = false; }
-    svg.addEventListener("pointerup", endDrag);
-    svg.addEventListener("pointercancel", endDrag);
-    svg.addEventListener("pointerleave", endDrag);
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+    el.addEventListener("pointerleave", endDrag);
 
-    svg.addEventListener("wheel", function (ev) {
+    el.addEventListener("wheel", function (ev) {
+      if (el !== svg) return;
       ev.preventDefault();
       zoomAt(ev.deltaY < 0 ? 1.25 : 0.8, ev.clientX, ev.clientY);
     }, { passive: false });
+  }
+
+  /* Elige el mapa activo y esconde los demás. */
+  function setMap(id) {
+    if (!maps[id]) return false;
+    cur = maps[id];
+    svg = cur.svg;
+    FULL = cur.FULL;
+    view = cur.view;
+    MAP_IDS.forEach(function (mid) {
+      if (!maps[mid]) return;
+      /* Los <svg> no tienen la propiedad .hidden: se usa el atributo. */
+      if (mid === id) maps[mid].svg.removeAttribute("hidden");
+      else maps[mid].svg.setAttribute("hidden", "");
+    });
+    svg.classList.toggle("clickable", enabled);
+    updatePointSizes();
     return true;
+  }
+
+  function init() {
+    MAP_IDS.forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) bind(el);
+    });
+    window.addEventListener("resize", updatePointSizes);
+    if (typeof ResizeObserver === "function" && document.getElementById("map-wrap")) {
+      new ResizeObserver(updatePointSizes).observe(document.getElementById("map-wrap"));
+    }
+    return setMap("map");
+  }
+
+  /* Píxeles de pantalla por unidad del mapa (el SVG se ajusta a lo más estrecho). */
+  function unitScale() {
+    if (!svg) return 1;
+    var r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return 0;
+    return Math.min(r.width / view.w, r.height / view.h);
+  }
+
+  /* Picos: el círculo invisible de pulsación mide al menos HIT_PX de diámetro en
+   * pantalla (las unidades del mapa se encogen con la pantalla y con el zoom),
+   * y el punto visible no baja de DOT_PX de radio. */
+  var HIT_PX = 46, HIT_MIN = 42, DOT_PX = 4, DOT_MIN = 6;
+  function updatePointSizes() {
+    var m = maps["map-relieve"];
+    if (!m || m.svg.hasAttribute("hidden")) return;
+    var k = unitScale();
+    if (!k) return;
+    m.svg.querySelectorAll(".point .hit").forEach(function (c) {
+      c.setAttribute("r", Math.max(HIT_MIN, HIT_PX / 2 / k).toFixed(1));
+    });
+    m.svg.querySelectorAll(".point .dot").forEach(function (c) {
+      c.setAttribute("r", Math.max(DOT_MIN, DOT_PX / k).toFixed(1));
+    });
   }
 
   function isZoomed() { return view.w < FULL.w - 1; }
@@ -77,6 +183,7 @@ var MapView = (function () {
   function apply() {
     svg.setAttribute("viewBox", [view.x, view.y, view.w, view.h].join(" "));
     svg.classList.toggle("zoomed", isZoomed());
+    updatePointSizes();
   }
 
   function zoomAt(factor, clientX, clientY) {
@@ -108,13 +215,16 @@ var MapView = (function () {
     return c;
   }
 
+  var SVG_NS = "http://www.w3.org/2000/svg";
+
   function addOutlineLayer(el, state) {
-    var layer = document.createElementNS("http://www.w3.org/2000/svg", "g");
-    layer.setAttribute("class", "hl-layer hl-layer-" + state);
-    var stroke = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    var layer = document.createElementNS(SVG_NS, "g");
+    layer.setAttribute("class", "hl-layer hl-layer-" + state +
+      (svg.id === "map-relieve" ? " hl-relief" : ""));
+    var stroke = document.createElementNS(SVG_NS, "g");
     stroke.setAttribute("class", "tl-stroke");
     stroke.appendChild(cleanClone(el));
-    var fill = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    var fill = document.createElementNS(SVG_NS, "g");
     fill.setAttribute("class", "tl-fill");
     fill.appendChild(cleanClone(el));
     layer.appendChild(stroke);
@@ -122,12 +232,38 @@ var MapView = (function () {
     svg.appendChild(layer);
   }
 
+  /* Pico: anillo (contorno negro + anillo de color) alrededor del punto. */
+  function addRingLayer(el, state) {
+    var dot = el.querySelector(".dot");
+    if (!dot) return;
+    var layer = document.createElementNS(SVG_NS, "g");
+    layer.setAttribute("class", "hl-layer hl-layer-" + state + " hl-ring");
+    ["ring-outer", "ring-inner"].forEach(function (cls) {
+      var c = document.createElementNS(SVG_NS, "circle");
+      c.setAttribute("class", cls);
+      c.setAttribute("cx", dot.getAttribute("cx"));
+      c.setAttribute("cy", dot.getAttribute("cy"));
+      c.setAttribute("r", String(Math.max(22, 15 / (unitScale() || 1))));
+      layer.appendChild(c);
+    });
+    svg.appendChild(layer);
+  }
+
   return {
     init: init,
+    setMap: setMap,
     onZoneClick: function (cb) { clickCb = cb; },
     setEnabled: function (v) {
       enabled = !!v;
       if (svg) svg.classList.toggle("clickable", enabled);
+    },
+    activeMap: function () { return svg ? svg.id : null; },
+    /* Relieve: muestra u oculta los picos (solo se ven si la partida los incluye). */
+    setPointsVisible: function (v) {
+      var m = maps["map-relieve"];
+      if (!m) return;
+      m.svg.classList.toggle("no-points", !v);
+      updatePointSizes();
     },
     setQuestionLevel: function (lvl) {
       if (!svg) return;
@@ -136,22 +272,26 @@ var MapView = (function () {
     },
     highlight: function (svgId, state) {
       var el = byId(svgId);
-      if (!el) return;
+      if (!el || !svg) return;
       el.classList.add("hl-" + state);
-      addOutlineLayer(el, state);
+      if (el.classList.contains("point")) addRingLayer(el, state);
+      else addOutlineLayer(el, state);
     },
     clearHighlights: function () {
-      if (!svg) return;
-      svg.querySelectorAll(".hl-layer").forEach(function (l) { l.remove(); });
-      svg.querySelectorAll(".hl-ok, .hl-bad, .hl-target").forEach(function (el) {
-        el.classList.remove("hl-ok", "hl-bad", "hl-target");
+      MAP_IDS.forEach(function (id) {
+        var m = maps[id];
+        if (!m) return;
+        m.svg.querySelectorAll(".hl-layer").forEach(function (l) { l.remove(); });
+        m.svg.querySelectorAll(".hl-ok, .hl-bad, .hl-target").forEach(function (el) {
+          el.classList.remove("hl-ok", "hl-bad", "hl-target");
+        });
       });
     },
     zoomIn: function () { zoomAt(1.5); },
     zoomOut: function () { zoomAt(1 / 1.5); },
     resetZoom: function () {
       if (!svg) return;
-      view = { x: FULL.x, y: FULL.y, w: FULL.w, h: FULL.h };
+      view.x = FULL.x; view.y = FULL.y; view.w = FULL.w; view.h = FULL.h;
       apply();
     }
   };

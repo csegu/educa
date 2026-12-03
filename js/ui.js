@@ -1,6 +1,6 @@
 /* Pantallas y conexión entre el motor (game.js), el mapa (map.js) y el progreso. */
 var Ui = (function () {
-  var config = { kind: "where", level: "ccaa", mode: "quick" };
+  var config = { theme: "politico", kind: "where", level: "ccaa", mode: "quick", includePeaks: false };
   var g = null;            // partida en curso
   var locked = true;       // true mientras se muestra el feedback
   var groupMode = false;   // la pregunta actual se responde a nivel de comunidad
@@ -16,44 +16,116 @@ var Ui = (function () {
 
   /* ---------------- Menú ---------------- */
 
+  var MENU_SCREEN = { politico: "screen-menu", relieve: "screen-menu-relieve" };
+
+  /* Pasa a config lo que está seleccionado en el menú de un tema. */
+  function syncConfig(theme) {
+    config.theme = theme;
+    document.querySelectorAll("#" + MENU_SCREEN[theme] + " .choice[data-group]").forEach(function (fs) {
+      var sel = fs.querySelector(".opt.selected");
+      if (sel) config[fs.getAttribute("data-group")] = sel.getAttribute("data-value");
+    });
+    if (theme === "relieve") config.level = "relieve";   // el relieve no tiene niveles
+    config.includePeaks = theme === "relieve" && $("peaks-switch").getAttribute("aria-checked") === "true";
+  }
+
+  function showMenu(theme) {
+    syncConfig(theme);
+    refreshMenuStats();
+    show(MENU_SCREEN[theme]);
+  }
+
   function initMenu() {
-    document.querySelectorAll("#screen-menu .choice").forEach(function (fs) {
-      var group = fs.getAttribute("data-group");
-      fs.querySelectorAll(".opt").forEach(function (btn) {
-        btn.setAttribute("aria-pressed", btn.classList.contains("selected") ? "true" : "false");
-        btn.addEventListener("click", function () {
-          fs.querySelectorAll(".opt").forEach(function (b) {
-            b.classList.remove("selected");
-            b.setAttribute("aria-pressed", "false");
+    Object.keys(MENU_SCREEN).forEach(function (theme) {
+      document.querySelectorAll("#" + MENU_SCREEN[theme] + " .choice[data-group]").forEach(function (fs) {
+        var group = fs.getAttribute("data-group");
+        fs.querySelectorAll(".opt").forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.classList.contains("selected") ? "true" : "false");
+          btn.addEventListener("click", function () {
+            fs.querySelectorAll(".opt").forEach(function (b) {
+              b.classList.remove("selected");
+              b.setAttribute("aria-pressed", "false");
+            });
+            btn.classList.add("selected");
+            btn.setAttribute("aria-pressed", "true");
+            config[group] = btn.getAttribute("data-value");
+            console.debug("Configuración:", JSON.stringify(config));
           });
-          btn.classList.add("selected");
-          btn.setAttribute("aria-pressed", "true");
-          config[group] = btn.getAttribute("data-value");
-          console.debug("Configuración:", JSON.stringify(config));
         });
       });
     });
-    $("btn-play").addEventListener("click", function () { startGame(); });
-    $("btn-progress").addEventListener("click", showProgress);
+
+    // Interruptor "Incluir picos": siempre apagado al abrir la app (no se guarda)
+    var sw = $("peaks-switch");
+    sw.addEventListener("click", function () {
+      var on = sw.getAttribute("aria-checked") !== "true";
+      sw.setAttribute("aria-checked", on ? "true" : "false");
+      sw.querySelector(".switch-state").textContent = on ? "Sí" : "No";
+      config.includePeaks = on;
+      console.debug("Configuración:", JSON.stringify(config));
+    });
+
+    document.querySelectorAll(".theme-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () { showMenu(btn.getAttribute("data-theme")); });
+    });
+    document.querySelectorAll(".btn-back").forEach(function (btn) {
+      btn.addEventListener("click", function () { refreshMenuStats(); show("screen-themes"); });
+    });
+    $("btn-play").addEventListener("click", function () { syncConfig("politico"); startGame(); });
+    $("btn-play-relieve").addEventListener("click", function () { syncConfig("relieve"); startGame(); });
+    $("btn-progress").addEventListener("click", function () { showProgress("screen-menu", "politico"); });
+    $("btn-progress-relieve").addEventListener("click", function () { showProgress("screen-menu-relieve", "relieve"); });
+    $("btn-progress-themes").addEventListener("click", function () { showProgress("screen-themes"); });
     refreshMenuStats();
   }
 
   function refreshMenuStats() {
     var s = loadProgress().stats;
-    $("menu-stats").textContent = s.gamesPlayed > 0
+    var text = s.gamesPlayed > 0
       ? "Puntos totales: " + s.totalScore + " · Mejor racha: " + s.bestStreak +
         " · Partidas: " + s.gamesPlayed
       : "¡Todavía no has jugado ninguna partida!";
+    ["menu-stats", "menu-relieve-stats", "themes-stats"].forEach(function (id) {
+      $(id).textContent = text;
+    });
   }
 
   /* ---------------- Partida ---------------- */
 
   function startGame() {
     g = Game.start(config);
-    console.debug("Partida:", config, "preguntas:", g.total);
+    console.debug("Partida:", JSON.stringify(config), "preguntas:", g.total);
+    MapView.setMap(THEMES[g.theme].mapId);
+    MapView.setPointsVisible(g.includePeaks);
+    MapView.clearHighlights();
     MapView.resetZoom();
     show("screen-play");
     nextQuestion();
+  }
+
+  /* Elementos del tema de la partida en curso. */
+  function elem(id) { return Game.element(g.theme, id); }
+  function elemBySvg(svgId) {
+    var list = THEMES[g.theme].elements;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].svgId === svgId) return list[i];
+    }
+    return null;
+  }
+
+  /* Relieve: cómo se nombra cada tipo en las preguntas. "where" antepone el
+   * tipo solo cuando el nombre no lo dice ya ("Submeseta Sur" sí lo dice). */
+  var RELIEF_KIND = {
+    sistema:   { where: "el sistema montañoso ", demo: "este sistema montañoso" },
+    submeseta: { where: "", demo: "esta submeseta" },
+    depresion: { where: "", demo: "esta depresión" },
+    pico:      { where: "el pico ", demo: "este pico" }
+  };
+
+  /* Tipo antepuesto al nombre, salvo que el nombre ya lo diga ("Sistema Ibérico"). */
+  function reliefPrefix(el) {
+    if (/^(Sistemas?|Cordillera|Macizo|Montes|Sierra|Submeseta|Depresión)/.test(displayName(el))) return "";
+    return RELIEF_KIND[el.kind].where;
   }
 
   function questionNoun(el) {
@@ -76,15 +148,15 @@ var Ui = (function () {
   function nextQuestion() {
     var id = Game.next(g);
     if (id === null) { endGame(); return; }
-    var el = getElement(id);
+    var el = elem(id);
     locked = false;
     MapView.clearHighlights();
     MapView.resetZoom();
     $("feedback").hidden = true;
 
     // ¿La pregunta se responde a nivel de comunidad (grupo) o de provincia?
-    groupMode = config.level === "ccaa" ||
-      (config.level === "mixed" && el.levels.length === 1 && el.levels[0] === "ccaa");
+    groupMode = g.theme === "politico" && (config.level === "ccaa" ||
+      (config.level === "mixed" && el.levels.length === 1 && el.levels[0] === "ccaa"));
     MapView.setQuestionLevel(groupMode ? "ccaa" : "prov");
 
     updateHud();
@@ -93,7 +165,7 @@ var Ui = (function () {
     opts.innerHTML = "";
 
     if (config.kind === "where") {
-      q.textContent = "¿Dónde está ";
+      q.textContent = "¿Dónde está " + (g.theme === "relieve" ? reliefPrefix(el) : "");
       var b = document.createElement("strong");
       b.textContent = displayName(el);
       q.appendChild(b);
@@ -101,7 +173,9 @@ var Ui = (function () {
       opts.hidden = true;
       MapView.setEnabled(true);
     } else {
-      q.textContent = "¿Cómo se llama esta " + questionNoun(el) + "?";
+      q.textContent = g.theme === "relieve"
+        ? "¿Cómo se llama " + RELIEF_KIND[el.kind].demo + "?"
+        : "¿Cómo se llama esta " + questionNoun(el) + "?";
       MapView.setEnabled(false);
       MapView.highlight(el.svgId, "target");
       Game.options(g, id).forEach(function (optId) {
@@ -109,7 +183,7 @@ var Ui = (function () {
         btn.type = "button";
         btn.className = "option";
         btn.setAttribute("data-id", optId);
-        btn.textContent = displayName(getElement(optId));
+        btn.textContent = displayName(elem(optId));
         btn.addEventListener("click", function () { onOption(optId); });
         opts.appendChild(btn);
       });
@@ -143,10 +217,10 @@ var Ui = (function () {
   /* "¿Dónde está X?": clic en el mapa. */
   function onMapClick(chain) {
     if (locked || !g || config.kind !== "where" || !g.awaiting) return;
-    var el = getElement(g.currentId);
+    var el = elem(g.currentId);
     var correct = chain.indexOf(el.svgId) !== -1;
     var clickedSvg = groupMode ? (chain[1] || chain[0]) : chain[0];
-    var clicked = getElementBySvgId(clickedSvg) || getElementBySvgId(chain[0]);
+    var clicked = elemBySvg(clickedSvg) || elemBySvg(chain[0]);
     var result = Game.answer(g, correct ? el.id : (clicked ? clicked.id : "?"));
     MapView.clearHighlights();
     MapView.highlight(el.svgId, "ok");
@@ -155,10 +229,11 @@ var Ui = (function () {
       text = successText(result);
     } else {
       MapView.highlight(clickedSvg, "bad");
-      text = "Has pulsado " + (clicked ? displayName(clicked) : "otra zona") +
-        ". " + displayName(el) + " es la zona verde. 0 puntos, pero la repasaremos.";
-      if (g.phase === "review") text = "Has pulsado " + (clicked ? displayName(clicked) : "otra zona") +
-        ". " + displayName(el) + " es la zona verde.";
+      var pressed = "Has pulsado " + (clicked ? displayName(clicked) : "otra zona") + ". ";
+      var marked = g.theme === "relieve"
+        ? displayName(el) + " está marcado en verde."
+        : displayName(el) + " es la zona verde.";
+      text = pressed + marked + (g.phase === "review" ? "" : " 0 puntos, pero la repasaremos.");
     }
     showFeedback(el, result, text);
   }
@@ -166,7 +241,7 @@ var Ui = (function () {
   /* "¿Cómo se llama esto?": elegir una de las 4 opciones. */
   function onOption(optId) {
     if (locked || !g || !g.awaiting) return;
-    var el = getElement(g.currentId);
+    var el = elem(g.currentId);
     var result = Game.answer(g, optId);
     document.querySelectorAll("#options .option").forEach(function (b) {
       b.disabled = true;
@@ -194,7 +269,7 @@ var Ui = (function () {
     list.innerHTML = "";
     g.missed.forEach(function (id) {
       var li = document.createElement("li");
-      li.textContent = displayName(getElement(id));
+      li.textContent = displayName(elem(id));
       list.appendChild(li);
     });
     $("end-review").hidden = g.missed.length === 0;
@@ -206,8 +281,7 @@ var Ui = (function () {
   function quitGame() {
     if (g && g.answered > 0 && g.phase !== "done") recordGameEnd(g.score, g.bestStreak);
     g = null;
-    refreshMenuStats();
-    show("screen-menu");
+    showMenu(config.theme);
   }
 
   /* ---------------- Progreso y medallas ---------------- */
@@ -215,41 +289,92 @@ var Ui = (function () {
   var MEDAL_ICON = { oro: "🥇", plata: "🥈", bronce: "🥉" };
   var MEDAL_LABEL = { oro: "Oro", plata: "Plata", bronce: "Bronce" };
 
-  function showProgress() {
-    var s = loadProgress().stats;
+  var progressFrom = "screen-themes";   // pantalla a la que vuelve "Volver"
+
+  function medalCard(name, m, detailExtra, icon) {
+    var li = document.createElement("li");
+    li.className = "medal-card " + (m.medal ? "has-" + m.medal : "no-medal");
+
+    var ic = document.createElement("span");
+    ic.className = "medal-icon";
+    ic.setAttribute("aria-hidden", "true");
+    ic.textContent = icon || (m.medal ? MEDAL_ICON[m.medal] : "◌");
+
+    var info = document.createElement("span");
+    info.className = "medal-info";
+    var strong = document.createElement("strong");
+    strong.textContent = name;
+    var detail = document.createElement("span");
+    detail.className = "medal-detail";
+    var pct = m.pct === null ? "sin respuestas" : Math.round(m.pct * 100) + " % de aciertos";
+    var label = m.medal ? "Medalla de " + MEDAL_LABEL[m.medal].toLowerCase() : "Sin medalla";
+    detail.textContent = label + " · " + pct +
+      (m.pending > 0 ? " · faltan " + m.pending + " de " + m.total + " por practicar" : "") +
+      (detailExtra || "");
+    info.appendChild(strong);
+    info.appendChild(detail);
+    li.appendChild(ic);
+    li.appendChild(info);
+    return li;
+  }
+
+  /* Relieve: una medalla y el estado de cada elemento. */
+  function renderReliefProgress(progress) {
+    var peaks = config.includePeaks === true;
+    $("relief-help").textContent = "Una sola medalla para todo el relieve: practica cada elemento al menos " +
+      MEDAL_MIN_SEEN + " veces. Bronce: 60 % de aciertos · Plata: 80 % · Oro: 95 %. " +
+      (peaks ? "Ahora cuentan también los picos." : "Los picos no cuentan (actívalos en el menú con «Incluir picos»).");
+    var medal = computeReliefMedal(peaks, progress);
+    var box = $("relief-medal");
+    box.innerHTML = "";
+    box.appendChild(medalCard("Relieve de España", medal, peaks ? " · con picos" : " · sin picos"));
+
+    var grid = $("relief-grid");
+    grid.innerHTML = "";
+    RELIEF.forEach(function (el) {
+      var st = progress.elements[el.id] || { seen: 0, correct: 0 };
+      var counts = el.kind !== "pico" || peaks;
+      var state = st.seen === 0 ? "sin practicar"
+        : Math.round(100 * st.correct / st.seen) + " % de aciertos (" + st.correct + "/" + st.seen + ")";
+      if (st.seen > 0 && st.seen < MEDAL_MIN_SEEN) state += " · faltan " + (MEDAL_MIN_SEEN - st.seen) + " intentos";
+      if (!counts) state += " · no cuenta ahora";
+      var done = st.seen >= MEDAL_MIN_SEEN;
+      var li = document.createElement("li");
+      li.className = "medal-card" + (counts ? "" : " optional");
+      var ic = document.createElement("span");
+      ic.className = "medal-icon";
+      ic.setAttribute("aria-hidden", "true");
+      ic.textContent = st.seen === 0 ? "◌" : (done ? "●" : "◐");
+      var info = document.createElement("span");
+      info.className = "medal-info";
+      var name = document.createElement("strong");
+      name.textContent = displayName(el);
+      var detail = document.createElement("span");
+      detail.className = "medal-detail";
+      detail.textContent = state;
+      info.appendChild(name);
+      info.appendChild(detail);
+      li.appendChild(ic);
+      li.appendChild(info);
+      grid.appendChild(li);
+    });
+  }
+
+  function showProgress(from, focusTheme) {
+    progressFrom = from || "screen-themes";
+    var p = loadProgress();
+    var s = p.stats;
     $("progress-summary").textContent = "Puntos totales: " + s.totalScore +
       " · Mejor racha: " + s.bestStreak + " · Partidas: " + s.gamesPlayed;
     var grid = $("medal-grid");
     grid.innerHTML = "";
-    allMedals().forEach(function (m) {
-      var li = document.createElement("li");
-      li.className = "medal-card " + (m.medal ? "has-" + m.medal : "no-medal");
-
-      var icon = document.createElement("span");
-      icon.className = "medal-icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = m.medal ? MEDAL_ICON[m.medal] : "◌";
-
-      var info = document.createElement("span");
-      info.className = "medal-info";
-      var name = document.createElement("strong");
-      name.textContent = displayName(m.element);
-      var detail = document.createElement("span");
-      detail.className = "medal-detail";
-      var pct = m.pct === null ? "sin respuestas" : Math.round(m.pct * 100) + " % de aciertos";
-      var label = m.medal
-        ? "Medalla de " + MEDAL_LABEL[m.medal].toLowerCase()
-        : "Sin medalla";
-      detail.textContent = label + " · " + pct +
-        (m.pending > 0 ? " · faltan " + m.pending + " de " + m.total + " por practicar" : "");
-      info.appendChild(name);
-      info.appendChild(detail);
-
-      li.appendChild(icon);
-      li.appendChild(info);
-      grid.appendChild(li);
+    allMedals(p).forEach(function (m) {
+      var extra = "";
+      grid.appendChild(medalCard(displayName(m.element), m, extra));
     });
+    renderReliefProgress(p);
     show("screen-progress");
+    if (focusTheme === "relieve") $("progress-relieve").scrollIntoView();
   }
 
   /* ---------------- Arranque ---------------- */
@@ -261,12 +386,12 @@ var Ui = (function () {
     $("btn-next").addEventListener("click", nextQuestion);
     $("btn-quit").addEventListener("click", quitGame);
     $("btn-again").addEventListener("click", startGame);
-    $("btn-end-menu").addEventListener("click", function () { show("screen-menu"); });
-    $("btn-progress-back").addEventListener("click", function () { show("screen-menu"); });
+    $("btn-end-menu").addEventListener("click", function () { showMenu(config.theme); });
+    $("btn-progress-back").addEventListener("click", function () { refreshMenuStats(); show(progressFrom); });
     $("zoom-in").addEventListener("click", MapView.zoomIn);
     $("zoom-out").addEventListener("click", MapView.zoomOut);
     $("zoom-reset").addEventListener("click", MapView.resetZoom);
-    show("screen-menu");
+    show("screen-themes");
   }
 
   return { init: init };
