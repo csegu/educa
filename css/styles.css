@@ -98,6 +98,34 @@ h1, h2, h3, p { margin: 0; }
 .menu-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-top: 8px; }
 .menu-stats { text-align: center; color: var(--ink-soft); margin-top: 14px; font-size: 0.95rem; }
 
+.btn-back { margin: -8px 0 8px -12px; }
+
+.theme-list { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+.theme-btn {
+  font: inherit;
+  text-align: left;
+  background: #f4f6fb;
+  color: var(--ink);
+  border: 3px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 18px;
+  min-height: 110px;
+  cursor: pointer;
+}
+.theme-btn:hover { background: #e3ecff; border-color: var(--primary); }
+.theme-btn .opt-title { font-size: 1.25rem; color: var(--primary); }
+@media (max-width: 600px) { .theme-list { grid-template-columns: 1fr; } }
+
+/* Interruptor "Incluir picos" */
+.switch { position: relative; padding-right: 70px; }
+.switch .switch-state {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  min-width: 44px; text-align: center; font-weight: 700; font-size: 0.9rem;
+  padding: 6px 10px; border-radius: 999px; background: #d8deea; color: var(--ink-soft);
+}
+.switch[aria-checked="true"] { background: #e3ecff; border-color: var(--primary); }
+.switch[aria-checked="true"] .switch-state { background: var(--primary); color: #fff; }
+
 /* ---------- Juego: rejilla ---------- */
 
 .play-grid {
@@ -171,6 +199,33 @@ h1, h2, h3, p { margin: 0; }
   max-height: 72vh;
   user-select: none;
   -webkit-user-select: none;
+}
+#map-relieve {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72vh;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#map[hidden], #map-relieve[hidden] { display: none; }
+/* Siluetas del relieve: invisibles pero pulsables (se colorean al resaltarlas) */
+.relief-zones .zone { fill: transparent; stroke: none; }
+#map-relieve.clickable .zone, #map-relieve.clickable .point { cursor: pointer; }
+#map-relieve.clickable .zone:hover { fill: rgba(255, 255, 255, 0.28); }
+#map-relieve.no-points .relief-points { display: none; }
+/* Picos: punto visible y círculo invisible más grande para el dedo */
+.point .hit { fill: transparent; stroke: none; }
+.point .dot { fill: #c0392b; stroke: #fff; stroke-width: 2; pointer-events: none; }
+/* Contornos de las comunidades sobre el relieve: atenuados y no pulsables */
+.outlines { pointer-events: none; }
+.outlines path {
+  fill: none;
+  stroke: #2b2b2b;
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 #map.zoomed { touch-action: none; cursor: grab; }
 
@@ -290,6 +345,12 @@ h1, h2, h3, p { margin: 0; }
 .medal-card.has-bronce { border-color: #cd7f32; background: #fcefe2; }
 .medal-icon { font-size: 2rem; width: 2.2rem; text-align: center; color: var(--ink-soft); }
 .medal-info { display: flex; flex-direction: column; min-width: 0; }
+.progress-section { margin-top: 18px; }
+.progress-section h3 { font-size: 1.15rem; color: var(--primary); margin-bottom: 6px; }
+#relief-medal { margin-bottom: 10px; }
+.relief-grid .medal-card { padding: 8px 12px; }
+.relief-grid .medal-icon { font-size: 1.4rem; }
+.relief-grid .medal-card.optional { opacity: 0.6; }
 .medal-detail { font-size: 0.85rem; color: var(--ink-soft); }
 
 /* ---------- Adaptación: tablet y móvil ---------- */
@@ -324,3 +385,14 @@ h1, h2, h3, p { margin: 0; }
 .hl-layer-bad .tl-fill * { fill: var(--bad); stroke: var(--bad); }
 .tl-marker circle { stroke-width: 4; }
 .tl-fill .tl-marker circle, .tl-fill .tl-marker path { stroke-width: 0.5; }
+
+/* Relieve: el relleno deja ver el mapa de debajo y el trazo negro es solo contorno */
+.hl-relief .tl-stroke * { fill: none; }
+.hl-relief .tl-fill * { fill-opacity: 0.55; }
+/* Picos resaltados: anillo negro con anillo de color encima */
+.hl-ring circle { fill: none; }
+.hl-ring .ring-outer { stroke: #111; stroke-width: 11px; }
+.hl-ring .ring-inner { stroke-width: 6px; }
+.hl-layer-target.hl-ring .ring-inner { stroke: var(--target); }
+.hl-layer-ok.hl-ring .ring-inner { stroke: var(--ok); }
+.hl-layer-bad.hl-ring .ring-inner { stroke: var(--bad); }

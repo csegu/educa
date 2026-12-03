@@ -22,7 +22,35 @@ function checkData() {
   return problems === 0;
 }
 
+/* Igual que checkData, para el mapa del relieve (#map-relieve). */
+function checkReliefData() {
+  var problems = 0;
+  var map = document.getElementById("map-relieve");
+  if (!map) {
+    console.warn("Falta el mapa del relieve (#map-relieve).");
+    return false;
+  }
+  RELIEF.forEach(function (el) {
+    if (!map.querySelector("#" + el.svgId)) {
+      console.warn("Falta en el SVG del relieve el id:", el.svgId);
+      problems++;
+    }
+  });
+  map.querySelectorAll(".relief-zones .zone, .relief-points .point").forEach(function (node) {
+    var known = RELIEF.some(function (el) { return el.svgId === node.id; });
+    if (!known) {
+      console.warn("Zona del SVG del relieve sin elemento de datos:", node.id);
+      problems++;
+    }
+  });
+  if (problems === 0) {
+    console.info("Datos del relieve correctos: " + RELIEF.length + " elementos, todos con su zona en el mapa.");
+  }
+  return problems === 0;
+}
+
 document.addEventListener("DOMContentLoaded", function () {
   Ui.init();
   checkData();
+  checkReliefData();
 });

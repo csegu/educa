@@ -1,11 +1,16 @@
 /* Motor de preguntas. Sin DOM ni almacenamiento: se puede probar desde la consola.
  *
  *   var g = Game.start({ kind: "where", level: "ccaa", mode: "quick" });
+ *   var r = Game.start({ theme: "relieve", kind: "name", level: "mixed",
+ *                        mode: "complete", includePeaks: true });
  *   Game.next(g);                 // -> id del elemento a preguntar, o null si terminó
  *   Game.answer(g, g.currentId);  // -> { correct, points, correctId, streak }
  *
  * kind:  "where" (¿dónde está X?) | "name" (¿cómo se llama esto?)
- * level: "ccaa" | "provincia" | "mixed"
+ * theme: "politico" (por defecto) | "relieve"
+ * level: "ccaa" | "provincia" | "mixed"          (tema político)
+ *        "relieve" (sin selección de nivel: los 15 elementos que no son picos)
+ * includePeaks: solo en "relieve"; añade los picos (type "point") a cualquier nivel
  * mode:  "quick" (10 preguntas + repaso) | "complete" (todo el mapa + repaso)
  *
  * Fases: "main" (preguntas normales) -> "review" (repite una vez las falladas)
@@ -29,18 +34,42 @@ var Game = (function () {
 
   function isZone(el) { return el.type === "zone"; }
 
-  /* Elementos que se preguntan en un nivel. */
-  function pool(level) {
-    return ELEMENTS.filter(function (el) {
+  function themeElements(theme) {
+    return THEMES[theme || "politico"].elements;
+  }
+
+  /* Elemento por id dentro de un tema (los ids no chocan entre temas). */
+  function element(theme, id) {
+    var list = themeElements(theme);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].id === id) return list[i];
+    }
+    return null;
+  }
+
+  /* Elementos que se preguntan en un nivel. En el tema político solo zonas.
+   * El relieve no tiene niveles: son los 15 elementos que no son picos, y los
+   * picos entran solo si includePeaks es true. */
+  function pool(theme, level, includePeaks) {
+    theme = theme || "politico";
+    return themeElements(theme).filter(function (el) {
+      if (theme === "relieve") {
+        if (el.kind === "pico") return includePeaks === true;
+        return true;
+      }
       if (!isZone(el)) return false;
       return level === "mixed" ? true : el.levels.indexOf(level) !== -1;
     });
   }
 
   function start(config) {
-    var all = shuffle(pool(config.level));
+    var theme = config.theme || "politico";
+    var includePeaks = theme === "relieve" && config.includePeaks === true;
+    var all = shuffle(pool(theme, config.level, includePeaks));
     var main = config.mode === "quick" ? all.slice(0, QUICK_QUESTIONS) : all;
     return {
+      theme: theme,
+      includePeaks: includePeaks,
       kind: config.kind,
       level: config.level,
       mode: config.mode,
@@ -118,21 +147,21 @@ var Game = (function () {
   /* 4 opciones (ids) para "¿Cómo se llama esto?": la correcta una sola vez, sin
    * nombres repetidos, del mismo nivel; si es posible, de la misma comunidad. */
   function options(g, id) {
-    var el = getElement(id);
-    var lvl = optionLevel(el, g);
+    var el = element(g.theme, id);
+    var relief = g.theme === "relieve";
+    var lvl = relief ? "relieve" : optionLevel(el, g);
     var used = {};
     used[displayKey(el)] = true;
-    var candidates = pool(lvl).filter(function (c) {
+    var candidates = pool(g.theme, lvl, g.includePeaks).filter(function (c) {
       if (c.id === id) return false;
       return !used[displayKey(c)];
     });
-    var group = el.parentId || el.id;
-    var near = shuffle(candidates.filter(function (c) {
-      return (c.parentId || c.id) === group;
-    }));
-    var far = shuffle(candidates.filter(function (c) {
-      return (c.parentId || c.id) !== group;
-    }));
+    /* Político: misma comunidad primero. Relieve: mismo kind primero. */
+    function sameGroup(c) {
+      return relief ? c.kind === el.kind : (c.parentId || c.id) === (el.parentId || el.id);
+    }
+    var near = shuffle(candidates.filter(sameGroup));
+    var far = shuffle(candidates.filter(function (c) { return !sameGroup(c); }));
     var picked = [];
     near.concat(far).forEach(function (c) {
       if (picked.length >= 3 || used[displayKey(c)]) return;
@@ -145,6 +174,7 @@ var Game = (function () {
   return {
     QUICK_QUESTIONS: QUICK_QUESTIONS,
     pool: pool,
+    element: element,
     start: start,
     next: next,
     answer: answer,

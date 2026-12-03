@@ -4,6 +4,10 @@
  * preguntado al menos MEDAL_MIN_SEEN veces. Entonces, según el % de aciertos
  * acumulado: bronce >= 60 %, plata >= 80 %, oro >= 95 %.
  * Los umbrales son constantes: se pueden ajustar sin tocar los datos guardados.
+ *
+ * El tema "Relieve" tiene una única medalla (computeReliefMedal) con las mismas
+ * reglas, calculada con todos los elementos de RELIEF salvo los picos, que solo
+ * cuentan si includePeaks es true.
  */
 
 var MEDAL_MIN_SEEN = 3;
@@ -22,12 +26,8 @@ function medalMembers(ccaaId) {
   return members;
 }
 
-/* progress opcional (para pruebas); por defecto, el guardado.
- * Devuelve { medal: "oro"|"plata"|"bronce"|null, pct: 0..1|null, seenTotal,
- *            pending, total } */
-function computeMedal(ccaaId, progress) {
-  var p = progress || loadProgress();
-  var members = medalMembers(ccaaId);
+/* Medalla a partir de una lista de elementos. */
+function medalFromMembers(members, p) {
   var seenTotal = 0, correctTotal = 0, pending = 0;
   members.forEach(function (el) {
     var s = p.elements[el.id] || { seen: 0, correct: 0 };
@@ -43,6 +43,25 @@ function computeMedal(ccaaId, progress) {
     }
   }
   return { medal: medal, pct: pct, seenTotal: seenTotal, pending: pending, total: members.length };
+}
+
+/* progress opcional (para pruebas); por defecto, el guardado.
+ * Devuelve { medal: "oro"|"plata"|"bronce"|null, pct: 0..1|null, seenTotal,
+ *            pending, total } */
+function computeMedal(ccaaId, progress) {
+  return medalFromMembers(medalMembers(ccaaId), progress || loadProgress());
+}
+
+/* Elementos que cuentan para la medalla de Relieve. */
+function reliefMedalMembers(includePeaks) {
+  return RELIEF.filter(function (el) {
+    return el.kind !== "pico" || includePeaks === true;
+  });
+}
+
+/* Medalla única de Relieve. Mismo formato que computeMedal. */
+function computeReliefMedal(includePeaks, progress) {
+  return medalFromMembers(reliefMedalMembers(includePeaks), progress || loadProgress());
 }
 
 /* Comunidades (elementos de nivel "ccaa") con su medalla. */
