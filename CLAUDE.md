@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para trabajar en este proyecto: un juego web estático para repasar comunidades, provincias y relieve de España. Descripción general y uso en `README.md`; especificaciones en `specs/`.
+Guía para trabajar en este proyecto: un juego web estático para repasar comunidades, provincias, relieve y ríos de España. Descripción general y uso en `README.md`; especificaciones en `specs/`.
 
 ## Idioma
 
@@ -31,30 +31,40 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 - Los `<svg>` no tienen la propiedad `.hidden`: usa el atributo `hidden` (`setAttribute`/`removeAttribute`).
 - Revisar siluetas: abre `tools/relief-preview.html` con doble clic.
 
+## Mapa de ríos (SPEC 03)
+
+- El bloque entre `<!-- RIVERS-MAP:START -->` y `<!-- RIVERS-MAP:END -->` de `index.html` y `assets/rivers.svg` se **generan** con `python tools/build_rivers_map.py` (reutiliza `project_main` y los contornos de `build_map.py` y la imagen `assets/relief.jpg`). No se editan a mano: los trazos viven en `tools/source/rivers.geojson` (Natural Earth, dominio público) y `tools/source/rivers.json`.
+- `rivers.json`, por río: `ne_names` (tramos de Natural Earth que se unen), `simplify` (grados), `extend` (`[lon, lat]`: prolonga hasta el mar cuando Natural Earth lo corta; Guadalquivir, Tajo y Duero) y `coords` (trazo a mano; Júcar y Segura no vienen en Natural Earth y son aproximados).
+- Capas de `#map-rios` (solo península, sin Canarias ni Baleares): imagen de relieve, `.outlines` (contornos atenuados, no pulsables) y `.river-lines` con un `<g class="river" id="rio-…">` por río: `<path class="line">` visible y `<path class="hit">` invisible y ancho encima. Los trazos llevan atributos de presentación para verse también al abrir `assets/rivers.svg` suelto (sin `styles.css`).
+- Ids: `rio-`. `MapView.setMap("map-rios")`: la pulsación devuelve los ríos bajo el punto del más corto al más largo (por longitud del trazo): el primero es el "pulsado", pero se acierta si la pregunta era por cualquiera (como en el relieve). El grosor del `.hit` se recalcula para medir ≥ 44 px en pantalla (`updatePointSizes`).
+- El río resaltado se dibuja en una capa `.hl-layer.hl-river` (trazo de color sobre otro negro, grosores en línea recalculados con la escala).
+
 ## Modelo de datos
 
 - Temas: `THEMES` (`js/themes.js`) enlaza cada tema con su lista de elementos y su mapa. `ELEMENTS` (político) y `RELIEF` (`data/relief.js`) son listas paralelas; los ids no chocan. `Game.element(theme, id)` busca en el tema; `getElement` solo en `ELEMENTS`.
+- Ríos: `RIVERS` y `VERTIENTES` en `data/rivers.js`. 8 elementos de tipo `line` (5 `atlantica` y 3 `mediterranea`, dato `vertiente`). Sin niveles (`level: "rio"`). La vertiente no es un elemento: es un dato del río. La lista es provisional (la revisa la usuaria).
 - Relieve: 22 elementos (11 `sistema`, 2 `submeseta`, 2 `depresion` y 7 `pico` de tipo `point`). Sin niveles: se pregunta el conjunto de 15 y los picos solo si `includePeaks` es `true` (interruptor del menú, no se guarda).
 - Cada zona del político es **un solo elemento** en `ELEMENTS` (`data/spain.js`). Las 7 comunidades uniprovinciales tienen `levels: ["ccaa", "provincia"]` y no duplican su provincia. Ceuta y Melilla son solo de nivel `"ccaa"`. Total: 62 elementos (19 de comunidad, 43 provincias de comunidades pluriprovinciales).
 - Los nombres viven solo en `data/spain.js` (político) y `data/relief.js` (relieve, solo castellano): lista `names` con `{lang, text}`, castellano primero. `displayName(el)` los une con " / " sin repetir.
-- El motor implementa `type: "zone"` y `"point"` (picos). `"line"` queda para los ríos (spec futura).
+- El motor implementa `type: "zone"`, `"point"` (picos) y `"line"` (ríos).
+- Juegos (`kind`): `where`, `name` y, solo en ríos, `watershed` (la pregunta es un río y se responde con el id de una vertiente; `Game.answer` devuelve `correctId` = río y `correctOption` = vertiente correcta). La partida rápida es de 10 preguntas, y de 5 en ríos (`RIVERS_QUICK_QUESTIONS`).
 
 ## Progreso y medallas
 
 - Clave `educa:v1:progress`, con `version: 1`. Si cambias el formato, sube la versión y migra.
-- Las **medallas no se guardan**: `computeMedal` las calcula desde `elements`, y `computeReliefMedal(includePeaks)` la única del relieve (todo salvo picos, que cuentan solo si `includePeaks`). Umbrales como constantes en `js/medals.js`.
+- Las **medallas no se guardan**: `computeMedal` las calcula desde `elements`, y `computeReliefMedal(includePeaks)` la única del relieve (todo salvo picos, que cuentan solo si `includePeaks`) y `computeRiverMedal()` la única de los ríos. Las respuestas de los tres juegos de ríos, incluido el de vertiente, suman al mismo `rio-…`. Umbrales como constantes en `js/medals.js`.
 - Todas las lecturas y escrituras de `localStorage` van en `try/catch`, con respaldo en memoria.
 
 ## Pruebas
 
-- `node tools/smoke-test.js` desde la raíz: datos, SVG, las 12 combinaciones de juego, puntos y medallas. Debe terminar sin ningún `FAIL`. Cubre también el relieve (22 elementos, partidas con y sin picos, medalla de Relieve).
+- `node tools/smoke-test.js` desde la raíz: datos, SVG, las 12 combinaciones de juego, puntos y medallas. Debe terminar sin ningún `FAIL`. Cubre también el relieve (22 elementos, partidas con y sin picos, medalla de Relieve) y los ríos (8 elementos, partidas where, name y watershed rápidas y completas, medalla de Ríos y ids en `#map-rios`).
 - La herramienta de navegador no abre `file://`. Para probar en el navegador, sirve la carpeta con `python -m http.server 8765 --bind 127.0.0.1` y **detén el servidor al terminar**.
-- Comprueba también la consola (debe decir "Datos correctos: 62 elementos…" y "Datos del relieve correctos: 22 elementos…") y que no haya scroll horizontal a 768 y 1280 px.
+- Comprueba también la consola (debe decir "Datos correctos: 62 elementos…" y "Datos del relieve correctos: 22 elementos…" y "Datos de los ríos correctos: 8 elementos…") y que no haya scroll horizontal a 768 y 1280 px.
 
 ## Flujo de trabajo con specs
 
 - Las specs están en `specs/NN-slug.md`, con estado, alcance, plan por pasos y criterios de aceptación. `specs/.spec-config.yml` controla la creación automática de ramas.
-- Se implementa en una rama `spec-NN-slug`. Los criterios de aceptación de la spec 01 están todos marcados como cumplidos; la spec 02 (relieve) está implementada paso a paso, pendiente de verificar sus criterios.
+- Se implementa en una rama `spec-NN-slug`. Los criterios de aceptación de la spec 01 están todos marcados como cumplidos; la spec 02 (relieve) está implementada paso a paso, pendiente de verificar sus criterios, ; la spec 03 (ríos y vertientes) está implementada, con todos sus criterios marcados.
 - Si una decisión cambia el alcance (p. ej. la posición de Ceuta y Melilla), actualiza también la spec.
 - Los commits terminan con las líneas de atribución que indique el entorno.
 
@@ -62,4 +72,5 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 
 - Las formas de Ceuta y Melilla del GeoJSON son toscas; el marcador compensa.
 - Los nombres y las siluetas del relieve no están contrastados con el libro (Revuela); los revisa la usuaria.
-- No se ha probado con un dispositivo táctil real.
+- No se ha probado con un dispositivo táctil real ni con el emulador táctil del navegador (los ríos se han probado con clics simulados).
+- Los trazos del Júcar y el Segura son aproximados (a mano); la lista de ríos no está contrastada con el libro.

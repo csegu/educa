@@ -6,5 +6,6 @@
 
 const THEMES = {
   politico: { label: "Comunidades y provincias", elements: ELEMENTS, mapId: "map" },
-  relieve:  { label: "Relieve",                  elements: RELIEF,   mapId: "map-relieve" }
+  relieve:  { label: "Relieve",                  elements: RELIEF,   mapId: "map-relieve" },
+  rios:     { label: "Ríos",                     elements: RIVERS,   mapId: "map-rios" }
 };

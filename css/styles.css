@@ -208,7 +208,20 @@ h1, h2, h3, p { margin: 0; }
   user-select: none;
   -webkit-user-select: none;
 }
-#map[hidden], #map-relieve[hidden] { display: none; }
+#map-rios {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72vh;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#map[hidden], #map-relieve[hidden], #map-rios[hidden] { display: none; }
+/* Ríos: línea visible y trazo invisible, más ancho, para pulsarlo con el dedo */
+.river .line { pointer-events: none; }
+.river .hit { fill: none; stroke: transparent; }
+#map-rios.clickable .river { cursor: pointer; }
+#map-rios.clickable .river:hover .line { stroke-width: 5; }
 /* Siluetas del relieve: invisibles pero pulsables (se colorean al resaltarlas) */
 .relief-zones .zone { fill: transparent; stroke: none; }
 #map-relieve.clickable .zone, #map-relieve.clickable .point { cursor: pointer; }
@@ -347,7 +360,7 @@ h1, h2, h3, p { margin: 0; }
 .medal-info { display: flex; flex-direction: column; min-width: 0; }
 .progress-section { margin-top: 18px; }
 .progress-section h3 { font-size: 1.15rem; color: var(--primary); margin-bottom: 6px; }
-#relief-medal { margin-bottom: 10px; }
+#relief-medal, #rivers-medal { margin-bottom: 10px; }
 .relief-grid .medal-card { padding: 8px 12px; }
 .relief-grid .medal-icon { font-size: 1.4rem; }
 .relief-grid .medal-card.optional { opacity: 0.6; }
@@ -389,6 +402,12 @@ h1, h2, h3, p { margin: 0; }
 /* Relieve: el relleno deja ver el mapa de debajo y el trazo negro es solo contorno */
 .hl-relief .tl-stroke * { fill: none; }
 .hl-relief .tl-fill * { fill-opacity: 0.55; }
+/* Ríos resaltados: trazo de color (5 px en pantalla) sobre otro negro (9 px) */
+.hl-layer.hl-river .tl-stroke *, .hl-layer.hl-river .tl-fill * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.hl-layer.hl-river .tl-stroke * { stroke: #111; }
+.hl-layer-target.hl-river .tl-fill * { stroke: var(--target); }
+.hl-layer-ok.hl-river .tl-fill * { stroke: var(--ok); }
+.hl-layer-bad.hl-river .tl-fill * { stroke: var(--bad); }
 /* Picos resaltados: anillo negro con anillo de color encima */
 .hl-ring circle { fill: none; }
 .hl-ring .ring-outer { stroke: #111; stroke-width: 11px; }

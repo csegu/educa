@@ -16,7 +16,7 @@ var Ui = (function () {
 
   /* ---------------- Menú ---------------- */
 
-  var MENU_SCREEN = { politico: "screen-menu", relieve: "screen-menu-relieve" };
+  var MENU_SCREEN = { politico: "screen-menu", relieve: "screen-menu-relieve", rios: "screen-menu-rios" };
 
   /* Pasa a config lo que está seleccionado en el menú de un tema. */
   function syncConfig(theme) {
@@ -26,6 +26,7 @@ var Ui = (function () {
       if (sel) config[fs.getAttribute("data-group")] = sel.getAttribute("data-value");
     });
     if (theme === "relieve") config.level = "relieve";   // el relieve no tiene niveles
+    if (theme === "rios") config.level = "rio";          // los ríos tampoco
     config.includePeaks = theme === "relieve" && $("peaks-switch").getAttribute("aria-checked") === "true";
   }
 
@@ -73,8 +74,10 @@ var Ui = (function () {
     });
     $("btn-play").addEventListener("click", function () { syncConfig("politico"); startGame(); });
     $("btn-play-relieve").addEventListener("click", function () { syncConfig("relieve"); startGame(); });
+    $("btn-play-rios").addEventListener("click", function () { syncConfig("rios"); startGame(); });
     $("btn-progress").addEventListener("click", function () { showProgress("screen-menu", "politico"); });
     $("btn-progress-relieve").addEventListener("click", function () { showProgress("screen-menu-relieve", "relieve"); });
+    $("btn-progress-rios").addEventListener("click", function () { showProgress("screen-menu-rios", "rios"); });
     $("btn-progress-themes").addEventListener("click", function () { showProgress("screen-themes"); });
     refreshMenuStats();
   }
@@ -85,7 +88,7 @@ var Ui = (function () {
       ? "Puntos totales: " + s.totalScore + " · Mejor racha: " + s.bestStreak +
         " · Partidas: " + s.gamesPlayed
       : "¡Todavía no has jugado ninguna partida!";
-    ["menu-stats", "menu-relieve-stats", "themes-stats"].forEach(function (id) {
+    ["menu-stats", "menu-relieve-stats", "menu-rios-stats", "themes-stats"].forEach(function (id) {
       $(id).textContent = text;
     });
   }
@@ -165,30 +168,52 @@ var Ui = (function () {
     opts.innerHTML = "";
 
     if (config.kind === "where") {
-      q.textContent = "¿Dónde está " + (g.theme === "relieve" ? reliefPrefix(el) : "");
+      q.textContent = "¿Dónde está " + (g.theme === "relieve" ? reliefPrefix(el) : g.theme === "rios" ? "el río " : "");
       var b = document.createElement("strong");
       b.textContent = displayName(el);
       q.appendChild(b);
       q.appendChild(document.createTextNode("?"));
       opts.hidden = true;
       MapView.setEnabled(true);
+    } else if (config.kind === "watershed") {
+      /* Ríos: se resalta el río y se elige entre las 2 vertientes (orden fijo). */
+      q.textContent = "¿A qué vertiente va este río?";
+      MapView.setEnabled(false);
+      MapView.highlight(el.svgId, "target");
+      Game.watershedOptions().forEach(function (vid) { addOption(opts, vid, vertienteLabel(vid)); });
+      opts.hidden = false;
     } else {
       q.textContent = g.theme === "relieve"
         ? "¿Cómo se llama " + RELIEF_KIND[el.kind].demo + "?"
-        : "¿Cómo se llama esta " + questionNoun(el) + "?";
+        : g.theme === "rios"
+          ? "¿Cómo se llama este río?"
+          : "¿Cómo se llama esta " + questionNoun(el) + "?";
       MapView.setEnabled(false);
       MapView.highlight(el.svgId, "target");
       Game.options(g, id).forEach(function (optId) {
-        var btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "option";
-        btn.setAttribute("data-id", optId);
-        btn.textContent = displayName(elem(optId));
-        btn.addEventListener("click", function () { onOption(optId); });
-        opts.appendChild(btn);
+        addOption(opts, optId, displayName(elem(optId)));
       });
       opts.hidden = false;
     }
+  }
+
+  /* Botón de respuesta: optId es el id de un elemento o, en el juego de vertiente,
+   * el de una vertiente. */
+  function addOption(opts, optId, label) {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "option";
+    btn.setAttribute("data-id", optId);
+    btn.textContent = label;
+    btn.addEventListener("click", function () { onOption(optId); });
+    opts.appendChild(btn);
+  }
+
+  function vertienteLabel(id) {
+    for (var i = 0; i < VERTIENTES.length; i++) {
+      if (VERTIENTES[i].id === id) return VERTIENTES[i].label;
+    }
+    return id;
   }
 
   function hasMoreQuestions() {
@@ -230,9 +255,9 @@ var Ui = (function () {
     } else {
       MapView.highlight(clickedSvg, "bad");
       var pressed = "Has pulsado " + (clicked ? displayName(clicked) : "otra zona") + ". ";
-      var marked = g.theme === "relieve"
-        ? displayName(el) + " está marcado en verde."
-        : displayName(el) + " es la zona verde.";
+      var marked = g.theme === "politico"
+        ? displayName(el) + " es la zona verde."
+        : displayName(el) + " está marcado en verde.";
       text = pressed + marked + (g.phase === "review" ? "" : " 0 puntos, pero la repasaremos.");
     }
     showFeedback(el, result, text);
@@ -246,14 +271,18 @@ var Ui = (function () {
     document.querySelectorAll("#options .option").forEach(function (b) {
       b.disabled = true;
       var id = b.getAttribute("data-id");
-      if (id === el.id) b.classList.add("ok");
+      if (id === result.correctOption) b.classList.add("ok");
       else if (id === optId) b.classList.add("bad");
     });
     MapView.clearHighlights();
     MapView.highlight(el.svgId, "ok");
+    var wrong = config.kind === "watershed"
+      ? "No era esa. El río " + displayName(el) + " va a la " +
+        vertienteLabel(result.correctOption).toLowerCase()
+      : "No era esa. Es " + displayName(el);
     var text = result.correct
       ? successText(result)
-      : "No era esa. Es " + displayName(el) + (g.phase === "main" ? ". La repasaremos luego." : ".");
+      : wrong + (g.phase === "main" ? ". La repasaremos luego." : ".");
     showFeedback(el, result, text);
   }
 
@@ -332,31 +361,51 @@ var Ui = (function () {
     var grid = $("relief-grid");
     grid.innerHTML = "";
     RELIEF.forEach(function (el) {
-      var st = progress.elements[el.id] || { seen: 0, correct: 0 };
-      var counts = el.kind !== "pico" || peaks;
-      var state = st.seen === 0 ? "sin practicar"
-        : Math.round(100 * st.correct / st.seen) + " % de aciertos (" + st.correct + "/" + st.seen + ")";
-      if (st.seen > 0 && st.seen < MEDAL_MIN_SEEN) state += " · faltan " + (MEDAL_MIN_SEEN - st.seen) + " intentos";
-      if (!counts) state += " · no cuenta ahora";
-      var done = st.seen >= MEDAL_MIN_SEEN;
-      var li = document.createElement("li");
-      li.className = "medal-card" + (counts ? "" : " optional");
-      var ic = document.createElement("span");
-      ic.className = "medal-icon";
-      ic.setAttribute("aria-hidden", "true");
-      ic.textContent = st.seen === 0 ? "◌" : (done ? "●" : "◐");
-      var info = document.createElement("span");
-      info.className = "medal-info";
-      var name = document.createElement("strong");
-      name.textContent = displayName(el);
-      var detail = document.createElement("span");
-      detail.className = "medal-detail";
-      detail.textContent = state;
-      info.appendChild(name);
-      info.appendChild(detail);
-      li.appendChild(ic);
-      li.appendChild(info);
-      grid.appendChild(li);
+      grid.appendChild(elementCard(el, progress, el.kind !== "pico" || peaks));
+    });
+  }
+
+  /* Tarjeta con el estado de un elemento: % de aciertos e intentos que faltan.
+   * counts = false: el elemento no cuenta para la medalla ahora (picos apagados). */
+  function elementCard(el, progress, counts) {
+    var st = progress.elements[el.id] || { seen: 0, correct: 0 };
+    var state = st.seen === 0 ? "sin practicar"
+      : Math.round(100 * st.correct / st.seen) + " % de aciertos (" + st.correct + "/" + st.seen + ")";
+    if (st.seen > 0 && st.seen < MEDAL_MIN_SEEN) state += " · faltan " + (MEDAL_MIN_SEEN - st.seen) + " intentos";
+    if (!counts) state += " · no cuenta ahora";
+    var done = st.seen >= MEDAL_MIN_SEEN;
+    var li = document.createElement("li");
+    li.className = "medal-card" + (counts ? "" : " optional");
+    var ic = document.createElement("span");
+    ic.className = "medal-icon";
+    ic.setAttribute("aria-hidden", "true");
+    ic.textContent = st.seen === 0 ? "◌" : (done ? "●" : "◐");
+    var info = document.createElement("span");
+    info.className = "medal-info";
+    var name = document.createElement("strong");
+    name.textContent = displayName(el);
+    var detail = document.createElement("span");
+    detail.className = "medal-detail";
+    detail.textContent = state;
+    info.appendChild(name);
+    info.appendChild(detail);
+    li.appendChild(ic);
+    li.appendChild(info);
+    return li;
+  }
+
+  /* Ríos: una medalla y el estado de cada río (los tres juegos suman al mismo río). */
+  function renderRiversProgress(progress) {
+    $("rivers-help").textContent = "Una sola medalla para todos los ríos: practica cada río al menos " +
+      MEDAL_MIN_SEEN + " veces, en cualquiera de los tres juegos. " +
+      "Bronce: 60 % de aciertos · Plata: 80 % · Oro: 95 %.";
+    var box = $("rivers-medal");
+    box.innerHTML = "";
+    box.appendChild(medalCard("Ríos de España", computeRiverMedal(progress), ""));
+    var grid = $("rivers-grid");
+    grid.innerHTML = "";
+    RIVERS.forEach(function (el) {
+      grid.appendChild(elementCard(el, progress, true));
     });
   }
 
@@ -373,8 +422,10 @@ var Ui = (function () {
       grid.appendChild(medalCard(displayName(m.element), m, extra));
     });
     renderReliefProgress(p);
+    renderRiversProgress(p);
     show("screen-progress");
     if (focusTheme === "relieve") $("progress-relieve").scrollIntoView();
+    if (focusTheme === "rios") $("progress-rios").scrollIntoView();
   }
 
   /* ---------------- Arranque ---------------- */

@@ -1,6 +1,6 @@
 /* Interacción con el mapa SVG incrustado en index.html.
  *
- *   MapView.setMap(mapId)              mapa activo: "map" (político) | "map-relieve"
+ *   MapView.setMap(mapId)              mapa activo: "map" (político) | "map-relieve" | "map-rios"
  *   MapView.highlight(svgId, estado)   estado: "ok" | "bad" | "target"
  *   MapView.clearHighlights()
  *   MapView.onZoneClick(cb)            cb(cadena) con cadena = [idDelPath, idDeLaComunidad?]
@@ -14,9 +14,13 @@
  * En el mapa del relieve la cadena lleva todos los elementos bajo el clic: primero
  * los picos (<g class="point">) y luego las zonas, de menor a mayor área. El primero
  * es el "pulsado"; si la pregunta es por cualquiera de ellos, se acierta.
+ *
+ * En el mapa de ríos la cadena lleva los ríos (<g class="river">) cuyo trazo de
+ * pulsación (.hit) queda bajo el clic, del más corto al más largo: el primero es
+ * el "pulsado". Un río se resalta con un trazo grueso de color sobre otro negro.
  */
 var MapView = (function () {
-  var MAP_IDS = ["map", "map-relieve"];
+  var MAP_IDS = ["map", "map-relieve", "map-rios"];
   var maps = {};            // id -> { svg, FULL, view }
   var cur = null;           // mapa activo
   var svg = null;           // svg activo
@@ -64,6 +68,30 @@ var MapView = (function () {
     return points.concat(zones.map(function (z) { return z.id; }));
   }
 
+  /* Longitud del trazo visible de un río, en unidades del mapa (con caché). */
+  function riverLength(node) {
+    if (areaCache && areaCache.has(node)) return areaCache.get(node);
+    var line = node.querySelector(".line");
+    var len = line && line.getTotalLength ? line.getTotalLength() : Infinity;
+    if (areaCache) areaCache.set(node, len);
+    return len;
+  }
+
+  /* Ríos bajo una pulsación en el mapa de ríos, del más corto al más largo: si
+   * el clic cae en dos ríos (cruces, desembocaduras próximas), gana el más corto. */
+  function riverChain(ev) {
+    var stack = document.elementsFromPoint(ev.clientX, ev.clientY);
+    var rivers = [];
+    for (var i = 0; i < stack.length; i++) {
+      var n = stack[i];
+      if (!svg.contains(n)) continue;
+      var r = n.closest ? n.closest(".river") : null;
+      if (r && rivers.indexOf(r) === -1) rivers.push(r);
+    }
+    rivers.sort(function (a, b) { return riverLength(a) - riverLength(b); });
+    return rivers.map(function (r) { return r.id; });
+  }
+
   function bind(el) {
     var state = { svg: el };
     var vb = el.viewBox.baseVal;
@@ -77,6 +105,11 @@ var MapView = (function () {
       if (el.id === "map-relieve") {
         var chain = reliefChain(ev);
         if (chain.length) clickCb(chain);
+        return;
+      }
+      if (el.id === "map-rios") {
+        var rivers = riverChain(ev);
+        if (rivers.length) clickCb(rivers);
         return;
       }
       var zone = ev.target.closest ? ev.target.closest(".zone") : null;
@@ -160,7 +193,18 @@ var MapView = (function () {
    * pantalla (las unidades del mapa se encogen con la pantalla y con el zoom),
    * y el punto visible no baja de DOT_PX de radio. */
   var HIT_PX = 46, HIT_MIN = 42, DOT_PX = 4, DOT_MIN = 6;
+  var RIVER_HIT_MIN = 30;   // grosor mínimo (unidades del mapa) del trazo de pulsación de un río
   function updatePointSizes() {
+    var rv = maps["map-rios"];
+    if (rv && !rv.svg.hasAttribute("hidden")) {
+      var kr = unitScale();
+      if (!kr) return;
+      /* Ríos: el trazo invisible de pulsación mide al menos HIT_PX de ancho en pantalla. */
+      rv.svg.querySelectorAll(".river .hit").forEach(function (p) {
+        p.setAttribute("stroke-width", Math.max(RIVER_HIT_MIN, HIT_PX / kr).toFixed(1));
+      });
+      return;
+    }
     var m = maps["map-relieve"];
     if (!m || m.svg.hasAttribute("hidden")) return;
     var k = unitScale();
@@ -232,6 +276,27 @@ var MapView = (function () {
     svg.appendChild(layer);
   }
 
+  /* Río: trazo grueso de color sobre otro negro más ancho. Los grosores se fijan
+   * en línea (el CSS general de .tl-* los pisaría) y se recalculan para que se
+   * vean igual con cualquier tamaño de pantalla. */
+  function addRiverLayer(el, state) {
+    var line = el.querySelector(".line");
+    if (!line) return;
+    var k = unitScale() || 1;
+    var layer = document.createElementNS(SVG_NS, "g");
+    layer.setAttribute("class", "hl-layer hl-layer-" + state + " hl-river");
+    [["tl-stroke", 9], ["tl-fill", 5]].forEach(function (spec) {
+      var g = document.createElementNS(SVG_NS, "g");
+      g.setAttribute("class", spec[0]);
+      var p = document.createElementNS(SVG_NS, "path");
+      p.setAttribute("d", line.getAttribute("d"));
+      p.style.strokeWidth = (spec[1] / k).toFixed(1);
+      g.appendChild(p);
+      layer.appendChild(g);
+    });
+    svg.appendChild(layer);
+  }
+
   /* Pico: anillo (contorno negro + anillo de color) alrededor del punto. */
   function addRingLayer(el, state) {
     var dot = el.querySelector(".dot");
@@ -275,6 +340,7 @@ var MapView = (function () {
       if (!el || !svg) return;
       el.classList.add("hl-" + state);
       if (el.classList.contains("point")) addRingLayer(el, state);
+      else if (el.classList.contains("river")) addRiverLayer(el, state);
       else addOutlineLayer(el, state);
     },
     clearHighlights: function () {

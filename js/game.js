@@ -4,14 +4,20 @@
  *   var r = Game.start({ theme: "relieve", kind: "name", level: "mixed",
  *                        mode: "complete", includePeaks: true });
  *   Game.next(g);                 // -> id del elemento a preguntar, o null si terminó
- *   Game.answer(g, g.currentId);  // -> { correct, points, correctId, streak }
+ *   Game.answer(g, g.currentId);  // -> { correct, points, correctId, correctOption, streak }
+ *
+ * En "watershed" la respuesta es el id de una vertiente (VERTIENTES), no de un
+ * río: correctId sigue siendo el río preguntado (para guardar su progreso) y
+ * correctOption la vertiente correcta.
  *
  * kind:  "where" (¿dónde está X?) | "name" (¿cómo se llama esto?)
- * theme: "politico" (por defecto) | "relieve"
+ *        | "watershed" (¿a qué vertiente va este río?, solo en "rios")
+ * theme: "politico" (por defecto) | "relieve" | "rios"
  * level: "ccaa" | "provincia" | "mixed"          (tema político)
  *        "relieve" (sin selección de nivel: los 15 elementos que no son picos)
+ *        "rio" (ríos: sin selección de nivel, los 8 ríos)
  * includePeaks: solo en "relieve"; añade los picos (type "point") a cualquier nivel
- * mode:  "quick" (10 preguntas + repaso) | "complete" (todo el mapa + repaso)
+ * mode:  "quick" (10 preguntas, 5 en ríos, + repaso) | "complete" (todo el mapa + repaso)
  *
  * Fases: "main" (preguntas normales) -> "review" (repite una vez las falladas)
  * -> "done". En "complete", cada elemento se pregunta exactamente una vez en
@@ -19,6 +25,7 @@
  */
 var Game = (function () {
   var QUICK_QUESTIONS = 10;
+  var RIVERS_QUICK_QUESTIONS = 5;   // el tema de ríos solo tiene 8 elementos
   var POINTS_HIT = 10;
   var STREAK_BONUS_STEP = 2;
   var STREAK_BONUS_MAX = 10;
@@ -57,6 +64,7 @@ var Game = (function () {
         if (el.kind === "pico") return includePeaks === true;
         return true;
       }
+      if (theme === "rios") return true;
       if (!isZone(el)) return false;
       return level === "mixed" ? true : el.levels.indexOf(level) !== -1;
     });
@@ -66,7 +74,8 @@ var Game = (function () {
     var theme = config.theme || "politico";
     var includePeaks = theme === "relieve" && config.includePeaks === true;
     var all = shuffle(pool(theme, config.level, includePeaks));
-    var main = config.mode === "quick" ? all.slice(0, QUICK_QUESTIONS) : all;
+    var quick = theme === "rios" ? RIVERS_QUICK_QUESTIONS : QUICK_QUESTIONS;
+    var main = config.mode === "quick" ? all.slice(0, quick) : all;
     return {
       theme: theme,
       includePeaks: includePeaks,
@@ -117,7 +126,10 @@ var Game = (function () {
   function answer(g, chosenId) {
     if (!g.awaiting) return null;
     var correctId = g.currentId;
-    var correct = chosenId === correctId;
+    var correctOption = g.kind === "watershed"
+      ? element(g.theme, correctId).vertiente
+      : correctId;
+    var correct = chosenId === correctOption;
     var points = 0;
     if (correct) {
       points = POINTS_HIT + streakBonus(g.streak);
@@ -132,7 +144,13 @@ var Game = (function () {
     }
     g.answered += 1;
     g.awaiting = false;
-    return { correct: correct, points: points, correctId: correctId, streak: g.streak };
+    return {
+      correct: correct,
+      points: points,
+      correctId: correctId,
+      correctOption: correctOption,
+      streak: g.streak
+    };
   }
 
   function displayKey(el) { return displayName(el).toLowerCase(); }
@@ -171,14 +189,21 @@ var Game = (function () {
     return shuffle(picked.concat([id]));
   }
 
+  /* Las 2 vertientes (ids de VERTIENTES), siempre en el mismo orden. */
+  function watershedOptions() {
+    return VERTIENTES.map(function (v) { return v.id; });
+  }
+
   return {
     QUICK_QUESTIONS: QUICK_QUESTIONS,
+    RIVERS_QUICK_QUESTIONS: RIVERS_QUICK_QUESTIONS,
     pool: pool,
     element: element,
     start: start,
     next: next,
     answer: answer,
     options: options,
+    watershedOptions: watershedOptions,
     streakBonus: streakBonus
   };
 })();
