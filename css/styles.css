@@ -1,4 +1,4 @@
-/* Aprende España — estilos */
+/* ConsoEduca — estilos */
 
 :root {
   --bg: #fff8ec;
@@ -98,7 +98,7 @@ h1, h2, h3, p { margin: 0; }
 .menu-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin-top: 8px; }
 .menu-stats { text-align: center; color: var(--ink-soft); margin-top: 14px; font-size: 0.95rem; }
 
-.btn-back { margin: -8px 0 8px -12px; }
+.btn-back, .btn-back-area { margin: -8px 0 8px -12px; }
 
 .theme-list { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
 .theme-btn {
@@ -359,7 +359,7 @@ h1, h2, h3, p { margin: 0; }
 .medal-icon { font-size: 2rem; width: 2.2rem; text-align: center; color: var(--ink-soft); }
 .medal-info { display: flex; flex-direction: column; min-width: 0; }
 .progress-section { margin-top: 18px; }
-.progress-section h3 { font-size: 1.15rem; color: var(--primary); margin-bottom: 6px; }
+.progress-section h3, .progress-section h4 { font-size: 1.15rem; color: var(--primary); margin-bottom: 6px; }
 #relief-medal, #rivers-medal { margin-bottom: 10px; }
 .relief-grid .medal-card { padding: 8px 12px; }
 .relief-grid .medal-icon { font-size: 1.4rem; }
@@ -415,3 +415,53 @@ h1, h2, h3, p { margin: 0; }
 .hl-layer-target.hl-ring .ring-inner { stroke: var(--target); }
 .hl-layer-ok.hl-ring .ring-inner { stroke: var(--ok); }
 .hl-layer-bad.hl-ring .ring-inner { stroke: var(--bad); }
+
+/* ---------- Matemáticas: menú de tablas (SPEC 04) ---------- */
+.btn:disabled { opacity: 0.45; cursor: not-allowed; box-shadow: none; }
+.table-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); width: 100%; margin-bottom: 12px; }
+.table-opt { min-height: 56px; padding: 8px; text-align: center; font-size: 1.25rem; font-weight: 700; }
+#math-all { margin-bottom: 4px; }
+
+/* ---------- Matemáticas: partida con teclado numérico (SPEC 04) ---------- */
+.math-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-width: 520px; margin: 0 auto; }
+/* .hud y .question traen un grid-area con nombre (del juego de mapas): aquí no aplica. */
+.math-play > * { grid-area: auto; }
+.math-question { text-align: center; padding: 22px 18px; }
+.math-question h2 { font-size: clamp(2rem, 9vw, 3rem); overflow-wrap: anywhere; font-weight: 800; color: var(--primary); letter-spacing: 0.02em; }
+.math-answer {
+  display: inline-block;
+  min-width: 3.4ch;
+  padding: 0 10px;
+  border-bottom: 4px solid var(--primary);
+  color: var(--ink);
+}
+.math-answer.empty { color: var(--ink-soft); }
+.keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.key {
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 800;
+  min-height: 64px;
+  background: var(--card);
+  color: var(--ink);
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.key:hover:not(:disabled) { border-color: var(--primary); }
+.key:active:not(:disabled) { background: #e3ecff; }
+.key:disabled { opacity: 0.45; cursor: not-allowed; }
+.key-action { font-size: 1rem; }
+.key-check { background: var(--primary); color: #fff; border-color: var(--primary); }
+.key-check:hover:not(:disabled) { background: var(--primary-dark); border-color: var(--primary-dark); }
+.math-answer.ok { color: var(--ok); border-bottom-color: var(--ok); }
+.math-answer.bad { color: var(--bad); border-bottom-color: var(--bad); }
+.math-play .feedback { margin-top: 0; }
+.progress-area { font-size: 1.4rem; color: var(--ink); border-bottom: 3px solid var(--line); padding-bottom: 4px; margin: 26px 0 0; }
+.table-opt, .key, #math-next, #math-all { touch-action: manipulation; }
+@media (max-width: 380px) {
+  .table-grid { grid-template-columns: repeat(4, 1fr); }
+  .math-answer { min-width: 2.8ch; }
+}

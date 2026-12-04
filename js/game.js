@@ -197,6 +197,7 @@ var Game = (function () {
   return {
     QUICK_QUESTIONS: QUICK_QUESTIONS,
     RIVERS_QUICK_QUESTIONS: RIVERS_QUICK_QUESTIONS,
+    POINTS_HIT: POINTS_HIT,
     pool: pool,
     element: element,
     start: start,
