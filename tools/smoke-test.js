@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm');
 const ctx={console,window:{},document:{}};vm.createContext(ctx);
-for(const f of ['data/spain.js','data/relief.js','js/themes.js','js/storage.js','js/medals.js','js/game.js']) vm.runInContext(fs.readFileSync(f,'utf8')+(f.endsWith('game.js')?';this.Game=Game;':''),ctx,{filename:f});
+for(const f of ['data/spain.js','data/relief.js','data/rivers.js','js/themes.js','js/storage.js','js/medals.js','js/game.js']) vm.runInContext(fs.readFileSync(f,'utf8')+(f.endsWith('game.js')?';this.Game=Game;':''),ctx,{filename:f});
 const run=s=>vm.runInContext(s,ctx);
 const ok=(c,m)=>{console.log((c?'OK  ':'FAIL')+' '+m);if(!c)process.exitCode=1};
 ok(run('ELEMENTS.length')===62,'62 elementos');
@@ -90,3 +90,83 @@ ctx.rp=rprog(10,10,3);ok(run('computeReliefMedal(true,rp)').medal==='oro','picos
 // picos con fallos solo cuentan si están encendidos
 ctx.rp=rprog(10,10);vm.runInContext('RELIEF',ctx).filter(x=>x.kind==='pico').forEach(x=>ctx.rp.elements[x.id]={seen:10,correct:0});
 ok(run('computeReliefMedal(false,rp)').medal==='oro'&&run('computeReliefMedal(true,rp)').medal!=='oro','picos fallados solo bajan la medalla si están encendidos');
+ok(run('RIVERS.length')===8,'8 ríos');
+ok(run('THEMES.rios.elements===RIVERS'),'tema rios enlaza RIVERS');
+ok(run('RIVERS.filter(r=>r.vertiente==="atlantica").length')===5&&run('RIVERS.filter(r=>r.vertiente==="mediterranea").length')===3,'5 atlánticos y 3 mediterráneos');
+ok(run('RIVERS.every(r=>r.type==="line"&&r.svgId===r.id&&VERTIENTES.some(v=>v.id===r.vertiente))'),'ríos: type line, svgId e vertiente válidos');
+// --- Motor con ríos (SPEC 03, paso 2) ---
+['where','name'].forEach(kind=>['quick','complete'].forEach(mode=>{
+  const g=run(`Game.start({theme:"rios",kind:"${kind}",level:"rio",mode:"${mode}"})`);
+  const want=mode==='quick'?5:8;
+  ok(g.queue.length===want&&g.total===want,`ríos ${kind}/${mode}: cola de ${want}`);
+  ok(new Set(g.queue).size===g.queue.length&&g.queue.every(id=>id.startsWith('rio-')),`ríos ${kind}/${mode}: sin duplicados y ids rio-`);
+  if(kind==='name'){
+    let allOk=true;
+    for(let i=0;i<20;i++){const id=g.queue[i%g.queue.length];const o=run(`Game.options(${JSON.stringify(g)},${JSON.stringify(id)})`);
+      if(o.length!==4||new Set(o).size!==4||o.filter(x=>x===id).length!==1||!o.every(x=>x.startsWith('rio-')))allOk=false;}
+    ok(allOk,`ríos name/${mode}: 4 opciones distintas (3 ríos distintos), correcta una vez`);
+  }
+}));
+{
+  const g=run('Game.start({theme:"rios",kind:"where",level:"rio",mode:"complete"})');
+  const seen=[];let id;
+  while((id=run(`Game.next(${JSON.stringify(g)})`))!==null){seen.push(id);break;}
+  ok(run('Game.element("rios","rio-ebro").names[0].text')==='Ebro','Game.element encuentra ríos');
+}
+// --- Juego de vertiente (SPEC 03, paso 3) ---
+['quick','complete'].forEach(mode=>{
+  const want=mode==='quick'?5:8;
+  const g=run(`Game.start({theme:"rios",kind:"watershed",level:"rio",mode:"${mode}"})`);
+  ok(g.queue.length===want&&new Set(g.queue).size===want,`vertiente/${mode}: cola de ${want} sin duplicados`);
+  const o=run('Game.watershedOptions()');
+  ok(o.length===2&&o[0]!==o[1]&&JSON.stringify(o)===JSON.stringify(run('Game.watershedOptions()')),`vertiente/${mode}: 2 opciones distintas, orden fijo`);
+  let good=true;
+  run.g=g;ctx.gg=g;
+  let id;
+  while((id=run('Game.next(gg)'))!==null){
+    const right=run(`Game.element("rios",${JSON.stringify(id)}).vertiente`);
+    if(o.filter(x=>x===right).length!==1)good=false;
+    const wrong=o.find(x=>x!==right);
+    // acierta pares, falla impares
+    const hit=g.answered%2===0;
+    ctx.pick=hit?right:wrong;
+    const res=run('Game.answer(gg,pick)');
+    if(res.correct!==hit||res.correctId!==id||res.correctOption!==right)good=false;
+    if(g.phase==='main'&&g.asked>want)good=false;
+  }
+  ok(good,`vertiente/${mode}: correcta una sola vez, acierto/fallo bien resueltos, correctId = río`);
+  ok(g.phase==='done'&&g.hits>0&&g.missed.length>0&&g.score>0,`vertiente/${mode}: repaso de fallos, puntos y racha`);
+});
+{
+  // acertar suma seen y correct al mismo id del río
+  ctx.window={localStorage:null};ctx.window.localStorage={getItem(){return null},setItem(){}};
+  run('progressCache=null');
+  const g=run('Game.start({theme:"rios",kind:"watershed",level:"rio",mode:"quick"})');
+  ctx.gg=g;const id=run('Game.next(gg)');
+  ctx.rid=id;ctx.pick=run(`Game.element("rios",rid).vertiente`);
+  const res=run('Game.answer(gg,pick)');
+  run('recordAnswer(rid,true)');
+  const st=run('getElementStats(rid)');
+  ok(res.correct&&st.seen===1&&st.correct===1&&Object.keys(run('loadProgress().elements')).length===1,'vertiente: acertar suma seen y correct al id del río (sin otra clave)');
+}
+// --- Medalla de Ríos (SPEC 03, paso 4) ---
+{
+  const rvprog=(seen,correct,n=8)=>{const e={};run('RIVERS').slice(0,n).forEach(r=>e[r.id]={seen,correct,lastSeen:'2026-12-04'});return JSON.stringify({version:1,elements:e,stats:{}})};
+  const m0=(s,c,n)=>{ctx.vp=JSON.parse(rvprog(s,c,n));return run('computeRiverMedal(vp)')};
+  ok(run('computeRiverMedal({elements:{}})').medal===null&&run('computeRiverMedal({elements:{}})').total===8,'ríos: sin progreso, sin medalla y total 8');
+  [[10,5,null],[10,6,'bronce'],[10,7,'bronce'],[10,8,'plata'],[10,9,'plata'],[20,19,'oro'],[10,10,'oro']].forEach(([s,c,exp])=>{
+    const m=m0(s,c);ok(m.medal===exp,`medalla ríos ${s}/${c}: ${m.medal}`)});
+  ok(m0(3,3,7).medal===null&&m0(3,3,7).pending===1,'ríos: un río sin intentos impide la medalla');
+  { const p=JSON.parse(rvprog(10,10));p.elements['rio-ebro'].seen=2;ctx.vp=p;
+    ok(run('computeRiverMedal(vp)').medal===null&&run('computeRiverMedal(vp)').pending===1,'ríos: un río con <3 intentos bloquea la medalla'); }
+  { const p=JSON.parse(rvprog(10,10));p.elements['ccaa-aragon']={seen:50,correct:0};ctx.vp=p;
+    ok(run('computeRiverMedal(vp)').medal==='oro','ríos: el progreso de otros temas no afecta'); }
+}
+// --- Mapa de ríos en index.html (SPEC 03, paso 13) ---
+{
+  const blk=(html.match(/<!-- RIVERS-MAP:START -->([\s\S]*?)<!-- RIVERS-MAP:END -->/)||[])[1]||'';
+  const svgIds=[...blk.matchAll(/<g id="(rio-[a-z]+)" class="river">/g)].map(m=>m[1]).sort();
+  const dataIds=JSON.parse(run('JSON.stringify(RIVERS.map(r=>r.svgId))')).sort();
+  ok(blk.includes('id="map-rios"')&&JSON.stringify(svgIds)===JSON.stringify(dataIds),'ríos: los 8 svgId existen en #map-rios y viceversa');
+  ok((blk.match(/class="line"/g)||[]).length===8&&(blk.match(/class="hit"/g)||[]).length===8,'ríos: cada río tiene .line y .hit');
+}

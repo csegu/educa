@@ -8,6 +8,9 @@
  * El tema "Relieve" tiene una única medalla (computeReliefMedal) con las mismas
  * reglas, calculada con todos los elementos de RELIEF salvo los picos, que solo
  * cuentan si includePeaks es true.
+ *
+ * El tema "Ríos" tiene otra única medalla (computeRiverMedal) con los 8 ríos y
+ * las mismas reglas. Las respuestas de vertiente cuentan como respuestas del río.
  */
 
 var MEDAL_MIN_SEEN = 3;
@@ -62,6 +65,12 @@ function reliefMedalMembers(includePeaks) {
 /* Medalla única de Relieve. Mismo formato que computeMedal. */
 function computeReliefMedal(includePeaks, progress) {
   return medalFromMembers(reliefMedalMembers(includePeaks), progress || loadProgress());
+}
+
+/* Medalla única de Ríos, con los 8 elementos de RIVERS. Mismo formato que
+ * computeMedal. */
+function computeRiverMedal(progress) {
+  return medalFromMembers(RIVERS, progress || loadProgress());
 }
 
 /* Comunidades (elementos de nivel "ccaa") con su medalla. */
