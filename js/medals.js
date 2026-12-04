@@ -11,6 +11,8 @@
  *
  * El tema "Ríos" tiene otra única medalla (computeRiverMedal) con los 8 ríos y
  * las mismas reglas. Las respuestas de vertiente cuentan como respuestas del río.
+ *
+ * Las tablas de multiplicar tienen una medalla por tabla (computeTableMedal).
  */
 
 var MEDAL_MIN_SEEN = 3;
@@ -81,4 +83,26 @@ function allMedals(progress) {
       m.element = el;
       return m;
     });
+}
+
+/* Tablas de multiplicar (SPEC 04): una medalla por tabla, con las mismas reglas.
+ * La tabla n son sus 12 operaciones n × 1 … n × 12 (el primer factor es n). */
+function tableMedalMembers(n) {
+  return MULTIPLICATIONS.filter(function (m) { return m.a === n; });
+}
+
+/* Medalla de la tabla n. Mismo formato que computeMedal. */
+function computeTableMedal(n, progress) {
+  return medalFromMembers(tableMedalMembers(n), progress || loadProgress());
+}
+
+/* Las 12 medallas, de la tabla del 1 a la del 12. Cada una lleva `table`. */
+function allTableMedals(progress) {
+  var list = [];
+  for (var n = MUL_MIN; n <= MUL_MAX; n++) {
+    var m = computeTableMedal(n, progress);
+    m.table = n;
+    list.push(m);
+  }
+  return list;
 }

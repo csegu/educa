@@ -1,6 +1,8 @@
-# Aprende España
+# ConsoEduca
 
-Juego web para repasar sobre un mapa las **comunidades autónomas y provincias de España** su **relieve** (sistemas montañosos, submesetas, depresiones y picos) y los **ríos** con su vertiente. Pensado para una niña de 4.º de primaria: sin límite de tiempo, sin penalizaciones por fallar y con puntos, rachas y medallas.
+Juego web para repasar dos áreas: **Sociales** y **Matemáticas**.
+
+En Sociales se repasan sobre un mapa las **comunidades autónomas y provincias de España** su **relieve** (sistemas montañosos, submesetas, depresiones y picos) y los **ríos** con su vertiente. En Matemáticas se practican las **tablas de multiplicar** del 1 al 12 escribiendo el resultado. Pensado para una niña de 4.º de primaria: sin límite de tiempo, sin penalizaciones por fallar y con puntos, rachas y medallas.
 
 Es una app estática en HTML + CSS + JavaScript puro: sin framework, sin servidor y sin paso de compilación.
 
@@ -8,9 +10,13 @@ Es una app estática en HTML + CSS + JavaScript puro: sin framework, sin servido
 
 Abre `index.html` con doble clic (o publica la carpeta en cualquier hosting estático). No hace falta instalar nada.
 
-### Temas
+### Áreas
 
-Al abrir la app eliges tema:
+Al abrir la app eliges área: **Sociales** o **Matemáticas**. "Sociales" lleva a la pantalla de temas, y "Matemáticas" al menú de las tablas de multiplicar. Los botones "‹ Cambiar de área" vuelven a la pantalla inicial.
+
+### Temas de Sociales
+
+En Sociales eliges tema:
 
 - **Comunidades y provincias:** el mapa político.
 - **Ríos:** el relieve de la península con 8 ríos (Miño, Duero, Tajo, Guadiana, Guadalquivir, Ebro, Júcar y Segura), cinco de vertiente atlántica y tres de mediterránea. La lista es provisional y se ajusta editando `data/rivers.js`. Sin niveles: se pregunta todo junto.
@@ -30,10 +36,20 @@ Al abrir la app eliges tema:
 - **Partida rápida:** 10 preguntas (5 en Ríos) y un repaso de las falladas.
 - **Completar el mapa:** todas las zonas del nivel, una vez cada una, y un repaso de las falladas.
 
+### Matemáticas: tablas de multiplicar
+
+- Preguntas `a × b = ?` con `a` y `b` entre 1 y 12 (144 operaciones; `7 × 8` y `8 × 7` son distintas). La tabla de una operación es su primer factor.
+- Se escribe el resultado con el teclado numérico en pantalla (0-9, "Borrar" y "Comprobar") o con el teclado físico (dígitos, Retroceso y Enter). No hay opciones para elegir, y una respuesta vacía no se envía.
+- En el menú se marcan las tablas a practicar (una, varias o todas con el botón "Todas"). Al abrir la app no hay ninguna marcada, y la selección no se guarda. El botón de jugar está desactivado mientras no haya ninguna.
+- **Partida rápida:** 10 operaciones al azar de las tablas marcadas, sin repetir, y un repaso de las falladas. **Completar la tabla:** las 12 operaciones de cada tabla marcada, una vez cada una, y un repaso.
+- Sin límite de tiempo. En un fallo se muestra la operación con su resultado correcto.
+- Una medalla por tabla (12), con las mismas reglas de abajo: cada una de sus 12 operaciones al menos 3 veces (36 respuestas como mínimo). Se ven en "Mi progreso", en la sección de Matemáticas.
+- Los puntos y la racha son los mismos que en Sociales y se suman en las mismas estadísticas.
+
 ### Puntos y medallas
 
 - Cada acierto da **+10 puntos**, más **+2 por cada acierto previo en la racha** (con tope de +10). Fallar no resta.
-- Cada comunidad puede ganar una medalla, calculada con sus respuestas acumuladas (la comunidad y sus provincias). El tema Relieve tiene **una sola medalla**, con todos los elementos salvo los picos (que cuentan solo si "Incluir picos" está encendido), y Ríos tiene otra con los 8 ríos (las respuestas de los tres juegos, también las de vertiente, suman al mismo río). En todos los casos:
+- Cada comunidad puede ganar una medalla, calculada con sus respuestas acumuladas (la comunidad y sus provincias). El tema Relieve tiene **una sola medalla**, con todos los elementos salvo los picos (que cuentan solo si "Incluir picos" está encendido), y Ríos tiene otra con los 8 ríos (las respuestas de los tres juegos, también las de vertiente, suman al mismo río). En todos los casos (y en las tablas de multiplicar, con una medalla por tabla):
   - Hay que haber preguntado cada elemento **al menos 3 veces**.
   - Bronce ≥ 60 % de aciertos, plata ≥ 80 %, oro ≥ 95 %.
 - El progreso se guarda en el navegador (`localStorage`, clave `educa:v1:progress`). Si no está disponible, la app funciona igual, pero no conserva el progreso.
@@ -53,12 +69,15 @@ css/styles.css         Estilos (adaptable a tablet y móvil)
 data/spain.js          Elementos y nombres del mapa político (aquí se corrigen los nombres)
 data/relief.js         Elementos y nombres del relieve (22 elementos)
 data/rivers.js         Ríos (8, de tipo "line") y vertientes; sus nombres se corrigen aquí
-js/themes.js           Registro de temas: datos y mapa de cada uno
+data/math.js           Las 144 operaciones de las tablas (generadas con dos bucles)
+js/themes.js           Registro de temas (datos y mapa de cada uno) y de áreas
 js/storage.js          Progreso en localStorage
-js/medals.js           Cálculo de medallas (umbrales como constantes)
+js/medals.js           Cálculo de medallas (umbrales como constantes), también las de las tablas
 js/map.js              Interacción con el SVG: clics, resaltado, zoom
-js/game.js             Motor de preguntas, sin DOM
-js/ui.js               Pantallas y conexión con el motor
+js/game.js             Motor de preguntas de Sociales, sin DOM
+js/math.js             Motor de las tablas de multiplicar, sin DOM
+js/ui.js               Pantallas de Sociales y comunes (áreas, fin de partida, progreso)
+js/math-ui.js          Pantallas de Matemáticas: menú, partida con teclado numérico
 js/main.js             Arranque y comprobación de datos
 assets/map.svg         Mapa político generado
 assets/relief.svg      Mapa del relieve generado
@@ -120,7 +139,7 @@ Se corrigen ahí, sin tocar código, y se vuelve a ejecutar el script. Para revi
 ### Ajustar medallas y puntos
 
 - Umbrales de medalla: `MEDAL_THRESHOLDS` y `MEDAL_MIN_SEEN` en `js/medals.js` (valen para los tres temas). Las medallas no se guardan, así que cambiarlos no obliga a migrar datos.
-- Puntos y tamaño de la partida rápida: constantes al principio de `js/game.js` (`QUICK_QUESTIONS`, y `RIVERS_QUICK_QUESTIONS` para Ríos).
+- Puntos y tamaño de la partida rápida: constantes al principio de `js/game.js` (`QUICK_QUESTIONS`, y `RIVERS_QUICK_QUESTIONS` para Ríos). Las tablas usan los mismos puntos y su partida rápida es `QUICK_QUESTIONS` de `js/math.js`.
 
 ### Probar
 
@@ -128,7 +147,7 @@ Se corrigen ahí, sin tocar código, y se vuelve a ejecutar el script. Para revi
 node tools/smoke-test.js
 ```
 
-Comprueba que hay 62 elementos políticos con sus zonas en el SVG, 22 de relieve y 8 ríos, que las 12 combinaciones políticas, las del relieve (con y sin picos) y las de ríos (donde, nombre y vertiente, rápida y completa) se comportan según la spec (tamaño de partida, repaso, opciones sin repetir), los puntos con racha y los umbrales de medalla, incluidas las de Relieve y Ríos. Ejecútalo desde la raíz del proyecto.
+Comprueba que hay 62 elementos políticos con sus zonas en el SVG, 22 de relieve, 8 ríos y 144 operaciones de tablas, que las 12 combinaciones políticas, las del relieve (con y sin picos) y las de ríos (donde, nombre y vertiente, rápida y completa) se comportan según la spec (tamaño de partida, repaso, opciones sin repetir), los puntos con racha y los umbrales de medalla, incluidas las de Relieve, Ríos y las 12 de las tablas, y el motor de las tablas (partidas, repaso, puntos y respuesta vacía). Ejecútalo desde la raíz del proyecto.
 
 Para probar a mano en el navegador, abre `index.html` y revisa que la consola muestre "Datos correctos: 62 elementos…" y "Datos del relieve correctos: 22 elementos…" y "Datos de los ríos correctos: 8 elementos…". Si quieres servirlo: `python -m http.server 8765`.
 
@@ -141,7 +160,7 @@ Resumen (detalle en `assets/MAP-LICENSE.md`):
 
 ## Estado y especificaciones
 
-Las especificaciones están en `specs/`. La spec 01 (motor y mapa político) está implementada, y la spec 02 (relieve) también. La spec 03 (ríos y vertientes) también. Quedan para specs futuras más ríos, afluentes y la vertiente Cantábrica, y otros tipos de juego.
+Las especificaciones están en `specs/`. La spec 01 (motor y mapa político) está implementada, y la spec 02 (relieve) también. La spec 03 (ríos y vertientes) también. La spec 04 (áreas y tablas de multiplicar) está implementada, con todos sus criterios marcados. Quedan para specs futuras más ríos, afluentes y la vertiente Cantábrica, otras operaciones de Matemáticas y otros tipos de juego.
 
 Limitaciones conocidas:
 

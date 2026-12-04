@@ -4,6 +4,7 @@ var Ui = (function () {
   var g = null;            // partida en curso
   var locked = true;       // true mientras se muestra el feedback
   var groupMode = false;   // la pregunta actual se responde a nivel de comunidad
+  var endContext = null;   // si no es null, la pantalla final es de otra área (Matemáticas)
 
   function $(id) { return document.getElementById(id); }
 
@@ -15,6 +16,9 @@ var Ui = (function () {
   }
 
   /* ---------------- Menú ---------------- */
+
+  /* Pantalla a la que lleva cada área. */
+  var AREA_SCREEN = { sociales: "screen-themes", matematicas: "screen-menu-math" };
 
   var MENU_SCREEN = { politico: "screen-menu", relieve: "screen-menu-relieve", rios: "screen-menu-rios" };
 
@@ -66,11 +70,19 @@ var Ui = (function () {
       console.debug("Configuración:", JSON.stringify(config));
     });
 
-    document.querySelectorAll(".theme-btn").forEach(function (btn) {
+    document.querySelectorAll(".theme-btn[data-theme]").forEach(function (btn) {
       btn.addEventListener("click", function () { showMenu(btn.getAttribute("data-theme")); });
     });
     document.querySelectorAll(".btn-back").forEach(function (btn) {
       btn.addEventListener("click", function () { refreshMenuStats(); show("screen-themes"); });
+    });
+    document.querySelectorAll(".btn-back-area").forEach(function (btn) {
+      btn.addEventListener("click", function () { refreshMenuStats(); show("screen-areas"); });
+    });
+    document.querySelectorAll(".theme-btn[data-area]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        show(AREA_SCREEN[btn.getAttribute("data-area")]);
+      });
     });
     $("btn-play").addEventListener("click", function () { syncConfig("politico"); startGame(); });
     $("btn-play-relieve").addEventListener("click", function () { syncConfig("relieve"); startGame(); });
@@ -88,7 +100,7 @@ var Ui = (function () {
       ? "Puntos totales: " + s.totalScore + " · Mejor racha: " + s.bestStreak +
         " · Partidas: " + s.gamesPlayed
       : "¡Todavía no has jugado ninguna partida!";
-    ["menu-stats", "menu-relieve-stats", "menu-rios-stats", "themes-stats"].forEach(function (id) {
+    ["menu-stats", "menu-relieve-stats", "menu-rios-stats", "themes-stats", "areas-stats"].forEach(function (id) {
       $(id).textContent = text;
     });
   }
@@ -288,23 +300,38 @@ var Ui = (function () {
 
   /* ---------------- Fin de partida ---------------- */
 
+  var PERFECT_TEXT = null;   // texto original de #end-perfect (Sociales)
+
+  /* Pantalla final genérica. Matemáticas la reutiliza con showEnd (js/math-ui.js).
+   * opts: { score, hits, answered, bestStreak, missed: [texto], perfectText,
+   *         onAgain, onMenu }. */
+  function showEnd(opts) {
+    if (PERFECT_TEXT === null) PERFECT_TEXT = $("end-perfect").textContent;
+    endContext = opts.onAgain ? { again: opts.onAgain, menu: opts.onMenu } : null;
+    $("end-score").textContent = opts.score;
+    $("end-hits").textContent = opts.hits + "/" + opts.answered;
+    $("end-streak").textContent = opts.bestStreak;
+    var list = $("end-missed");
+    list.innerHTML = "";
+    opts.missed.forEach(function (text) {
+      var li = document.createElement("li");
+      li.textContent = text;
+      list.appendChild(li);
+    });
+    $("end-review").hidden = opts.missed.length === 0;
+    $("end-perfect").textContent = opts.perfectText || PERFECT_TEXT;
+    $("end-perfect").hidden = opts.missed.length !== 0;
+    refreshMenuStats();
+    show("screen-end");
+  }
+
   function endGame() {
     MapView.setEnabled(false);
     recordGameEnd(g.score, g.bestStreak);
-    $("end-score").textContent = g.score;
-    $("end-hits").textContent = g.hits + "/" + g.answered;
-    $("end-streak").textContent = g.bestStreak;
-    var list = $("end-missed");
-    list.innerHTML = "";
-    g.missed.forEach(function (id) {
-      var li = document.createElement("li");
-      li.textContent = displayName(elem(id));
-      list.appendChild(li);
+    showEnd({
+      score: g.score, hits: g.hits, answered: g.answered, bestStreak: g.bestStreak,
+      missed: g.missed.map(function (id) { return displayName(elem(id)); })
     });
-    $("end-review").hidden = g.missed.length === 0;
-    $("end-perfect").hidden = g.missed.length !== 0;
-    refreshMenuStats();
-    show("screen-end");
   }
 
   function quitGame() {
@@ -409,6 +436,17 @@ var Ui = (function () {
     });
   }
 
+  /* Matemáticas: una medalla por tabla, de la del 1 a la del 12. */
+  function renderTablesProgress(progress) {
+    $("tables-help").textContent = "Una medalla por tabla: practica cada operación de la tabla al menos " +
+      MEDAL_MIN_SEEN + " veces. Bronce: 60 % de aciertos · Plata: 80 % · Oro: 95 %.";
+    var grid = $("tables-grid");
+    grid.innerHTML = "";
+    allTableMedals(progress).forEach(function (m) {
+      grid.appendChild(medalCard("Tabla del " + m.table, m, ""));
+    });
+  }
+
   function showProgress(from, focusTheme) {
     progressFrom = from || "screen-themes";
     var p = loadProgress();
@@ -423,9 +461,11 @@ var Ui = (function () {
     });
     renderReliefProgress(p);
     renderRiversProgress(p);
+    renderTablesProgress(p);
     show("screen-progress");
     if (focusTheme === "relieve") $("progress-relieve").scrollIntoView();
     if (focusTheme === "rios") $("progress-rios").scrollIntoView();
+    if (focusTheme === "tablas") $("progress-tablas").scrollIntoView();
   }
 
   /* ---------------- Arranque ---------------- */
@@ -436,14 +476,14 @@ var Ui = (function () {
     MapView.onZoneClick(onMapClick);
     $("btn-next").addEventListener("click", nextQuestion);
     $("btn-quit").addEventListener("click", quitGame);
-    $("btn-again").addEventListener("click", startGame);
-    $("btn-end-menu").addEventListener("click", function () { showMenu(config.theme); });
+    $("btn-again").addEventListener("click", function () { if (endContext) endContext.again(); else startGame(); });
+    $("btn-end-menu").addEventListener("click", function () { if (endContext) endContext.menu(); else showMenu(config.theme); });
     $("btn-progress-back").addEventListener("click", function () { refreshMenuStats(); show(progressFrom); });
     $("zoom-in").addEventListener("click", MapView.zoomIn);
     $("zoom-out").addEventListener("click", MapView.zoomOut);
     $("zoom-reset").addEventListener("click", MapView.resetZoom);
-    show("screen-themes");
+    show("screen-areas");
   }
 
-  return { init: init };
+  return { init: init, show: show, showEnd: showEnd, showProgress: showProgress, refreshMenuStats: refreshMenuStats };
 })();

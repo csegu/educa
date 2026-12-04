@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Guía para trabajar en este proyecto: un juego web estático para repasar comunidades, provincias, relieve y ríos de España. Descripción general y uso en `README.md`; especificaciones en `specs/`.
+Guía para trabajar en este proyecto (ConsoEduca): un juego web estático con dos áreas, Sociales (comunidades, provincias, relieve y ríos de España) y Matemáticas (tablas de multiplicar). Descripción general y uso en `README.md`; especificaciones en `specs/`.
 
 ## Idioma
 
@@ -11,8 +11,8 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 
 - **HTML + CSS + JS puro.** Sin frameworks, sin paso de compilación, sin dependencias de ejecución.
 - **`<script>` clásicos, sin módulos ES y sin `fetch`**: la app debe funcionar abriendo `index.html` con doble clic (`file://`). Por eso los SVG van incrustados en `index.html` y los datos son `.js`.
-- Las funciones y objetos son globales (`Game`, `MapView`, `Ui`, `ELEMENTS`, `loadProgress`…). El orden de carga está en `index.html`: `data/spain.js`, `data/relief.js`, `js/themes.js`, `storage`, `medals`, `map`, `game`, `ui`, `main`.
-- `js/game.js` **no toca el DOM ni `localStorage`**: se prueba desde consola o con Node. Mantenlo así.
+- Las funciones y objetos son globales (`Game`, `MapView`, `Ui`, `ELEMENTS`, `loadProgress`…). El orden de carga está en `index.html`: `data/spain.js`, `data/relief.js`, `data/math.js`, `data/rivers.js`, `js/themes.js`, `storage`, `medals`, `map`, `game`, `math`, `ui`, `math-ui`, `main`.
+- `js/game.js` y `js/math.js` **no tocan el DOM ni `localStorage`**: se prueban desde consola o con Node. Mantenlo así.
 - Usa `textContent` y nodos DOM; `innerHTML` solo para vaciar (`= ""`).
 
 ## Mapa SVG: no se edita a mano
@@ -39,6 +39,15 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 - Ids: `rio-`. `MapView.setMap("map-rios")`: la pulsación devuelve los ríos bajo el punto del más corto al más largo (por longitud del trazo): el primero es el "pulsado", pero se acierta si la pregunta era por cualquiera (como en el relieve). El grosor del `.hit` se recalcula para medir ≥ 44 px en pantalla (`updatePointSizes`).
 - El río resaltado se dibuja en una capa `.hl-layer.hl-river` (trazo de color sobre otro negro, grosores en línea recalculados con la escala).
 
+## Áreas y Matemáticas (SPEC 04)
+
+- La app abre en `screen-areas` ("Sociales" y "Matemáticas"). `AREAS` (`js/themes.js`) lista los temas de cada área; "Sociales" lleva a `screen-themes` (botón "‹ Cambiar de área") y "Matemáticas" a `screen-menu-math`. `tablas` **no** está en `THEMES`: no tiene lista de elementos ni mapa.
+- `data/math.js`: `MULTIPLICATIONS` (144, generadas con dos bucles; ids `mul-AxB` sin ceros, `a` y `b` de 1 a 12) y `mulId`. La tabla `n` son las operaciones con primer factor `n` (`7 × 8` es de la tabla del 7, `8 × 7` de la del 8).
+- `js/math.js`: motor `MathGame` (`start({mode, tables})`, `next`, `answer`, `operation`). `answer(g, valor)` devuelve `null` con una respuesta vacía o no entera (la pregunta sigue pendiente), o `{ correct, points, correctId, correctAnswer, streak }`. Usa `Game.POINTS_HIT` y `Game.streakBonus`: los puntos y la racha son los de Sociales. Partida rápida de 10 (todas si hay menos), completa = 12 por tabla, y repaso de las falladas.
+- `js/math-ui.js`: `MathUi` (menú, partida, feedback). Un único `press(tecla)` recibe el teclado en pantalla y el físico, para no contar dos veces una pulsación. La respuesta se muestra en un elemento de texto, no en un `<input>` (para que no se abra el teclado del sistema). La selección de tablas no se guarda: al abrir la app no hay ninguna marcada y el botón de jugar está desactivado.
+- La pantalla final es la misma (`screen-end`) para las dos áreas: `Ui.showEnd({ score, hits, answered, bestStreak, missed, perfectText, onAgain, onMenu })`; Sociales no pasa `onAgain`.
+- Medallas: `computeTableMedal(n)` y `allTableMedals()` (una por tabla, 12; mínimo 3 intentos por operación, es decir 36 respuestas). "Mi progreso" tiene una sección por área; las tablas se ven también desde el botón del menú de Matemáticas.
+
 ## Modelo de datos
 
 - Temas: `THEMES` (`js/themes.js`) enlaza cada tema con su lista de elementos y su mapa. `ELEMENTS` (político) y `RELIEF` (`data/relief.js`) son listas paralelas; los ids no chocan. `Game.element(theme, id)` busca en el tema; `getElement` solo en `ELEMENTS`.
@@ -52,19 +61,19 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 ## Progreso y medallas
 
 - Clave `educa:v1:progress`, con `version: 1`. Si cambias el formato, sube la versión y migra.
-- Las **medallas no se guardan**: `computeMedal` las calcula desde `elements`, y `computeReliefMedal(includePeaks)` la única del relieve (todo salvo picos, que cuentan solo si `includePeaks`) y `computeRiverMedal()` la única de los ríos. Las respuestas de los tres juegos de ríos, incluido el de vertiente, suman al mismo `rio-…`. Umbrales como constantes en `js/medals.js`.
+- Las **medallas no se guardan**: `computeMedal` las calcula desde `elements`, `computeTableMedal(n)` la de cada tabla de multiplicar, y `computeReliefMedal(includePeaks)` la única del relieve (todo salvo picos, que cuentan solo si `includePeaks`) y `computeRiverMedal()` la única de los ríos. Las respuestas de los tres juegos de ríos, incluido el de vertiente, suman al mismo `rio-…`. Umbrales como constantes en `js/medals.js`.
 - Todas las lecturas y escrituras de `localStorage` van en `try/catch`, con respaldo en memoria.
 
 ## Pruebas
 
-- `node tools/smoke-test.js` desde la raíz: datos, SVG, las 12 combinaciones de juego, puntos y medallas. Debe terminar sin ningún `FAIL`. Cubre también el relieve (22 elementos, partidas con y sin picos, medalla de Relieve) y los ríos (8 elementos, partidas where, name y watershed rápidas y completas, medalla de Ríos y ids en `#map-rios`).
+- `node tools/smoke-test.js` desde la raíz: datos, SVG, las 12 combinaciones de juego, puntos y medallas. Cubre también las tablas (144 operaciones, motor `MathGame` y medallas por tabla). Debe terminar sin ningún `FAIL`. Cubre también el relieve (22 elementos, partidas con y sin picos, medalla de Relieve) y los ríos (8 elementos, partidas where, name y watershed rápidas y completas, medalla de Ríos y ids en `#map-rios`).
 - La herramienta de navegador no abre `file://`. Para probar en el navegador, sirve la carpeta con `python -m http.server 8765 --bind 127.0.0.1` y **detén el servidor al terminar**.
 - Comprueba también la consola (debe decir "Datos correctos: 62 elementos…" y "Datos del relieve correctos: 22 elementos…" y "Datos de los ríos correctos: 8 elementos…") y que no haya scroll horizontal a 768 y 1280 px.
 
 ## Flujo de trabajo con specs
 
 - Las specs están en `specs/NN-slug.md`, con estado, alcance, plan por pasos y criterios de aceptación. `specs/.spec-config.yml` controla la creación automática de ramas.
-- Se implementa en una rama `spec-NN-slug`. Los criterios de aceptación de la spec 01 están todos marcados como cumplidos; la spec 02 (relieve) está implementada paso a paso, pendiente de verificar sus criterios, ; la spec 03 (ríos y vertientes) está implementada, con todos sus criterios marcados.
+- Se implementa en una rama `spec-NN-slug`. Los criterios de aceptación de la spec 01 están todos marcados como cumplidos; la spec 02 (relieve) está implementada paso a paso, pendiente de verificar sus criterios, ; la spec 03 (ríos y vertientes) está implementada, con todos sus criterios marcados; la spec 04 (áreas y tablas de multiplicar) está implementada, con todos sus criterios marcados.
 - Si una decisión cambia el alcance (p. ej. la posición de Ceuta y Melilla), actualiza también la spec.
 - Los commits terminan con las líneas de atribución que indique el entorno.
 
@@ -72,5 +81,6 @@ Guía para trabajar en este proyecto: un juego web estático para repasar comuni
 
 - Las formas de Ceuta y Melilla del GeoJSON son toscas; el marcador compensa.
 - Los nombres y las siluetas del relieve no están contrastados con el libro (Revuela); los revisa la usuaria.
+- Las tablas de multiplicar (spec 04) se han probado en el navegador a mano por la usuaria; el emulador táctil y un dispositivo táctil real siguen sin probarse.
 - No se ha probado con un dispositivo táctil real ni con el emulador táctil del navegador (los ríos se han probado con clics simulados).
 - Los trazos del Júcar y el Segura son aproximados (a mano); la lista de ríos no está contrastada con el libro.

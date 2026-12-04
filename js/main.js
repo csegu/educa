@@ -78,6 +78,7 @@ function checkRiversData() {
 
 document.addEventListener("DOMContentLoaded", function () {
   Ui.init();
+  MathUi.init();
   checkData();
   checkReliefData();
   checkRiversData();

@@ -3,20 +3,43 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Aprende España</title>
+  <title>ConsoEduca</title>
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
   <div id="app">
 
-    <!-- ===== Pantalla inicial: elegir tema ===== -->
-    <section id="screen-themes" class="screen" aria-labelledby="themes-title">
+    <!-- ===== Pantalla inicial: elegir área ===== -->
+    <section id="screen-areas" class="screen" aria-labelledby="areas-title">
       <header class="hero">
-        <h1 id="themes-title">Aprende España</h1>
+        <h1 id="areas-title">ConsoEduca</h1>
+        <p class="tagline">¿Qué área quieres repasar hoy?</p>
+      </header>
+
+      <div class="menu-card">
+        <div class="theme-list">
+          <button type="button" class="theme-btn" data-area="sociales">
+            <span class="opt-title">Sociales</span>
+            <span class="opt-sub">Comunidades, provincias, relieve y ríos de España</span>
+          </button>
+          <button type="button" class="theme-btn" data-area="matematicas">
+            <span class="opt-title">Matemáticas</span>
+            <span class="opt-sub">Las tablas de multiplicar</span>
+          </button>
+        </div>
+        <p id="areas-stats" class="menu-stats"></p>
+      </div>
+    </section>
+
+    <!-- ===== Sociales: elegir tema ===== -->
+    <section id="screen-themes" class="screen" hidden aria-labelledby="themes-title">
+      <header class="hero">
+        <h1 id="themes-title">Sociales</h1>
         <p class="tagline">¿Qué quieres repasar hoy?</p>
       </header>
 
       <div class="menu-card">
+        <button type="button" class="btn btn-ghost btn-back-area">‹ Cambiar de área</button>
         <div class="theme-list">
           <button type="button" class="theme-btn" data-theme="politico">
             <span class="opt-title">Comunidades y provincias</span>
@@ -35,6 +58,42 @@
           <button type="button" id="btn-progress-themes" class="btn btn-secondary">Mi progreso</button>
         </div>
         <p id="themes-stats" class="menu-stats"></p>
+      </div>
+    </section>
+
+    <!-- ===== Menú: tablas de multiplicar ===== -->
+    <section id="screen-menu-math" class="screen" hidden aria-labelledby="menu-math-title">
+      <header class="hero">
+        <h1 id="menu-math-title">Matemáticas</h1>
+        <p class="tagline">Tablas de multiplicar</p>
+      </header>
+
+      <div class="menu-card">
+        <button type="button" class="btn btn-ghost btn-back-area">‹ Cambiar de área</button>
+
+        <fieldset class="choice" data-group="tables">
+          <legend>¿Qué tablas quieres practicar?</legend>
+          <div id="math-tables" class="table-grid"></div>
+          <button type="button" id="math-all" class="btn btn-secondary">Todas</button>
+        </fieldset>
+
+        <fieldset class="choice" id="math-mode" data-group="mode">
+          <legend>Tipo de partida</legend>
+          <button type="button" class="opt selected" data-value="quick">
+            <span class="opt-title">Partida rápida</span>
+            <span class="opt-sub">10 operaciones y un repaso de las falladas</span>
+          </button>
+          <button type="button" class="opt" data-value="complete">
+            <span class="opt-title">Completar la tabla</span>
+            <span class="opt-sub">Las 12 operaciones de cada tabla, una vez cada una</span>
+          </button>
+        </fieldset>
+
+        <div class="menu-actions">
+          <button type="button" id="btn-play-math" class="btn btn-primary btn-big" disabled>¡Jugar!</button>
+          <button type="button" id="btn-progress-math" class="btn btn-secondary">Mi progreso</button>
+        </div>
+        <p id="math-hint" class="menu-stats">Marca al menos una tabla para jugar.</p>
       </div>
     </section>
 
@@ -323,6 +382,32 @@
       </div>
     </section>
 
+    <!-- ===== Partida: tablas de multiplicar ===== -->
+    <section id="screen-play-math" class="screen" hidden aria-label="Partida de tablas de multiplicar">
+      <div class="math-play">
+        <div class="hud">
+          <button type="button" id="btn-math-quit" class="btn btn-ghost" aria-label="Salir de la partida">✕ Salir</button>
+          <div class="hud-item"><span class="hud-label">Pregunta</span><span id="math-count" class="hud-value">1/10</span></div>
+          <div class="hud-item"><span class="hud-label">Puntos</span><span id="math-score" class="hud-value">0</span></div>
+          <div class="hud-item"><span class="hud-label">Racha</span><span id="math-streak" class="hud-value">0</span></div>
+        </div>
+
+        <div class="question math-question">
+          <p id="math-phase" class="phase-tag" hidden>Repaso de lo que has fallado</p>
+          <h2 id="math-question" aria-live="polite">
+            <span id="math-op">7 × 8</span> = <span id="math-answer" class="math-answer">?</span>
+          </h2>
+        </div>
+
+        <div id="math-keypad" class="keypad" role="group" aria-label="Teclado numérico"></div>
+
+        <div id="math-feedback" class="feedback" role="status" aria-live="polite" hidden>
+          <p id="math-feedback-text"></p>
+          <button type="button" id="math-next" class="btn btn-primary btn-big">Siguiente</button>
+        </div>
+      </div>
+    </section>
+
     <!-- ===== Pantalla final ===== -->
     <section id="screen-end" class="screen" hidden aria-labelledby="end-title">
       <div class="menu-card end-card">
@@ -349,23 +434,30 @@
       <div class="menu-card progress-card">
         <h2 id="progress-title">Mi progreso</h2>
         <p id="progress-summary" class="menu-stats"></p>
+        <h3 class="progress-area">Sociales</h3>
         <section id="progress-politico" class="progress-section" aria-labelledby="progress-politico-title">
-          <h3 id="progress-politico-title">Comunidades y provincias</h3>
+          <h4 id="progress-politico-title">Comunidades y provincias</h4>
           <p class="progress-help">Para ganar una medalla, practica cada comunidad y sus provincias al menos 3 veces.
             Bronce: 60 % de aciertos · Plata: 80 % · Oro: 95 %.</p>
           <ul id="medal-grid" class="medal-grid"></ul>
         </section>
         <section id="progress-relieve" class="progress-section" aria-labelledby="progress-relieve-title">
-          <h3 id="progress-relieve-title">Relieve</h3>
+          <h4 id="progress-relieve-title">Relieve</h4>
           <p id="relief-help" class="progress-help"></p>
           <ul id="relief-medal" class="medal-grid"></ul>
           <ul id="relief-grid" class="medal-grid relief-grid"></ul>
         </section>
         <section id="progress-rios" class="progress-section" aria-labelledby="progress-rios-title">
-          <h3 id="progress-rios-title">Ríos</h3>
+          <h4 id="progress-rios-title">Ríos</h4>
           <p id="rivers-help" class="progress-help"></p>
           <ul id="rivers-medal" class="medal-grid"></ul>
           <ul id="rivers-grid" class="medal-grid relief-grid"></ul>
+        </section>
+        <h3 class="progress-area">Matemáticas</h3>
+        <section id="progress-tablas" class="progress-section" aria-labelledby="progress-tablas-title">
+          <h4 id="progress-tablas-title">Tablas de multiplicar</h4>
+          <p id="tables-help" class="progress-help"></p>
+          <ul id="tables-grid" class="medal-grid relief-grid"></ul>
         </section>
         <div class="menu-actions">
           <button type="button" id="btn-progress-back" class="btn btn-secondary">Volver</button>
@@ -377,13 +469,16 @@
 
   <script src="data/spain.js"></script>
   <script src="data/relief.js"></script>
+  <script src="data/math.js"></script>
   <script src="data/rivers.js"></script>
   <script src="js/themes.js"></script>
   <script src="js/storage.js"></script>
   <script src="js/medals.js"></script>
   <script src="js/map.js"></script>
   <script src="js/game.js"></script>
+  <script src="js/math.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/math-ui.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
